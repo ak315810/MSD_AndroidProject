@@ -29,7 +29,7 @@ import com.androidproject.ui.groups.GroupDetailsRoute
 import com.androidproject.ui.groups.GroupSettingsRoute
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.compose.navigation
-import com.androidproject.data.AuthRepository
+import com.androidproject.SplitFundApplication
 import com.androidproject.ui.auth.AuthRoutes
 import com.androidproject.ui.auth.LoginRoute
 import com.androidproject.ui.auth.ProfileRoute
@@ -54,7 +54,8 @@ fun AppNavigation() {
     // Skip the welcome flow when a saved session exists (decided once, at startup)
     val context = LocalContext.current
     val startDestination = remember {
-        if (AuthRepository.getInstance(context.applicationContext).isLoggedIn()) {
+        val container = (context.applicationContext as SplitFundApplication).container
+        if (container.authRepository.isLoggedIn()) {
             "home"
         } else {
             AuthRoutes.GRAPH

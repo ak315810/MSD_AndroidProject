@@ -13,7 +13,7 @@ import org.junit.Test
 class AuthRepositoryTest {
 
     private val storage = FakeSessionStorage()
-    private val repository = AuthRepository(FakeAuthApi(networkDelayMs = 0), storage)
+    private val repository = AuthRepository(FakeAuthApi(FakeUserDao(), networkDelayMs = 0), storage)
 
     @Test
     fun login_withDemoAccount_savesSession() = runTest {
@@ -55,7 +55,7 @@ class AuthRepositoryTest {
     @Test
     fun savedSession_isRestoredOnStart() {
         val saved = FakeSessionStorage(Session("token", "u1", "Demo User", "demo@student.sdu.dk"))
-        val restored = AuthRepository(FakeAuthApi(networkDelayMs = 0), saved)
+        val restored = AuthRepository(FakeAuthApi(FakeUserDao(), networkDelayMs = 0), saved)
 
         assertTrue(restored.isLoggedIn())
         assertEquals("Demo User", restored.currentUser.value?.name)
@@ -85,7 +85,7 @@ class AuthRepositoryTest {
     fun tokenUnknownToServer_logsOut() = runTest {
         // e.g. session restored from storage after the server forgot it
         val saved = FakeSessionStorage(Session("old", "u1", "Demo User", "demo@student.sdu.dk"))
-        val restored = AuthRepository(FakeAuthApi(networkDelayMs = 0), saved)
+        val restored = AuthRepository(FakeAuthApi(FakeUserDao(), networkDelayMs = 0), saved)
 
         val result = restored.updateName("Someone")
 

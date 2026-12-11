@@ -3,6 +3,7 @@ package com.androidproject.ui.auth
 import com.androidproject.R
 import com.androidproject.data.AuthRepository
 import com.androidproject.data.FakeSessionStorage
+import com.androidproject.data.FakeUserDao
 import com.androidproject.data.remote.FakeAuthApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -26,7 +27,7 @@ class RegisterViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         viewModel = RegisterViewModel(
-            AuthRepository(FakeAuthApi(networkDelayMs = 0), FakeSessionStorage())
+            AuthRepository(FakeAuthApi(FakeUserDao(), networkDelayMs = 0), FakeSessionStorage())
         )
     }
 

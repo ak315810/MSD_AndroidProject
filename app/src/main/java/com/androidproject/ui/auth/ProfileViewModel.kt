@@ -1,11 +1,7 @@
 package com.androidproject.ui.auth
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import com.androidproject.R
 import com.androidproject.data.AuthError
 import com.androidproject.data.AuthRepository
@@ -103,7 +99,7 @@ class ProfileViewModel(private val repository: AuthRepository) : ViewModel() {
     }
 
     fun logout() {
-        repository.logout()
+        viewModelScope.launch { repository.logout() }
         _uiState.update { it.copy(openDialog = ProfileDialog.NONE, isLoggedOut = true) }
     }
 
@@ -129,14 +125,6 @@ class ProfileViewModel(private val repository: AuthRepository) : ViewModel() {
                         it.copy(isSaving = false, dialogError = result.error.toMessage())
                     }
                 }
-            }
-        }
-    }
-
-    companion object {
-        val Factory: ViewModelProvider.Factory = viewModelFactory {
-            initializer {
-                ProfileViewModel(AuthRepository.getInstance(checkNotNull(this[APPLICATION_KEY])))
             }
         }
     }

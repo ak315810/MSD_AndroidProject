@@ -8,7 +8,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.androidproject.data.AuthRepository
+import com.androidproject.SplitFundApplication
 import com.androidproject.data.ExpenseRepository
 import com.androidproject.data.local.AppDatabase
 import com.androidproject.data.local.ExpenseEntity
@@ -95,7 +95,8 @@ class AddExpenseViewModel(
                 AddExpenseViewModel(
                     savedStateHandle = createSavedStateHandle(),
                     // The screen is only reachable after login, so the user is never null here
-                    currentUserId = AuthRepository.getInstance(appContext).currentUser.value?.id.orEmpty(),
+                    currentUserId = (appContext as SplitFundApplication).container
+                        .authRepository.currentUser.value?.id.orEmpty(),
                     findDuplicate = repository::findDuplicateOf,
                     saveExpense = repository::addExpense
                 )

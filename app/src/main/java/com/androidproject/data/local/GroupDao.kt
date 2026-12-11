@@ -41,6 +41,10 @@ interface GroupDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMember(member: MemberEntity)
 
+    // IGNORE keeps registered accounts untouched, only unknown ids get a name-only user row
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertUserIfMissing(user: UserEntity)
+
     @Query("DELETE FROM group_members WHERE groupId = :groupId AND userId = :userId")
     suspend fun deleteMember(groupId: String, userId: String)
 
@@ -62,6 +66,7 @@ interface GroupDao {
         insertGroup(group)
         insertOutbox(groupOutbox)
         if (creatorMember != null && memberOutbox != null) {
+            insertUserIfMissing(UserEntity(id = creatorMember.userId, name = creatorMember.displayName))
             insertMember(creatorMember)
             insertOutbox(memberOutbox)
         }
@@ -81,6 +86,7 @@ interface GroupDao {
 
     @Transaction
     suspend fun insertMemberWithOutbox(member: MemberEntity, outbox: OutboxEntity) {
+        insertUserIfMissing(UserEntity(id = member.userId, name = member.displayName))
         insertMember(member)
         insertOutbox(outbox)
     }

@@ -11,14 +11,16 @@ import androidx.room.RoomDatabase
         ExpenseSplitEntity::class,
         GroupEntity::class,
         MemberEntity::class,
-        OutboxEntity::class
+        OutboxEntity::class,
+        UserEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun expenseDao(): ExpenseDao
     abstract fun groupDao(): GroupDao
+    abstract fun userDao(): UserDao
 
     companion object {
         @Volatile

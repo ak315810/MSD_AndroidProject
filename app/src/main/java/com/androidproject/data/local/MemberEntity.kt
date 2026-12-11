@@ -13,9 +13,14 @@ import androidx.room.Index
             parentColumns = ["id"],
             childColumns = ["groupId"],
             onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = UserEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["userId"]
         )
     ],
-    indices = [Index(value = ["groupId"])]
+    indices = [Index(value = ["groupId"]), Index(value = ["userId"])]
 )
 data class MemberEntity(
     val groupId: String,
