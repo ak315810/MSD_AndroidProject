@@ -22,7 +22,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.androidproject.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
@@ -55,8 +57,9 @@ fun RepaymentReminderScreen(
         mutableStateOf("")
     }
 
+    val defaultMessage = stringResource(R.string.reminder_default_message)
     var message by rememberSaveable {
-        mutableStateOf("Hey! Just a friendly reminder about the pending repayment.")
+        mutableStateOf(defaultMessage)
     }
 
     var groupExpanded by rememberSaveable {
@@ -75,13 +78,13 @@ fun RepaymentReminderScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text("Repayment Reminder")
+                    Text(stringResource(R.string.reminder_title))
                 },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Go back"
+                            contentDescription = stringResource(R.string.back)
                         )
                     }
                 }
@@ -97,7 +100,7 @@ fun RepaymentReminderScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
 
-            Text("Send a friendly repayment reminder.")
+            Text(stringResource(R.string.reminder_subtitle))
 
             ExposedDropdownMenuBox(
                 expanded = groupExpanded,
@@ -109,7 +112,7 @@ fun RepaymentReminderScreen(
                     value = selectedGroup,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Select group") },
+                    label = { Text(stringResource(R.string.reminder_select_group)) },
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(
                             expanded = groupExpanded
@@ -153,7 +156,7 @@ fun RepaymentReminderScreen(
                     value = selectedMember,
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Select member") },
+                    label = { Text(stringResource(R.string.reminder_select_member)) },
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(
                             expanded = memberExpanded
@@ -192,7 +195,7 @@ fun RepaymentReminderScreen(
                     message = it
                     reminderSent = false
                 },
-                label = { Text("Message") },
+                label = { Text(stringResource(R.string.reminder_message_label)) },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 3
             )
@@ -208,11 +211,11 @@ fun RepaymentReminderScreen(
                         message.isNotBlank(),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Send Reminder")
+                Text(stringResource(R.string.send_reminder))
             }
 
             if (reminderSent) {
-                Text("Reminder sent successfully!")
+                Text(stringResource(R.string.reminder_sent))
             }
         }
     }

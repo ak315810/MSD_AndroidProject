@@ -72,4 +72,43 @@
     <string name="duplicate_new_expense">New expense</string>
     <string name="duplicate_existing_expense">Already in the group</string>
     <string name="duplicate_save_anyway">Save anyway</string>
+
+    <!-- Add expense (S10) -->
+    <string name="add_expense_title">Add expense</string>
+    <string name="expense_description_label">What are you paying for</string>
+    <string name="expense_amount_label">Amount</string>
+    <string name="error_amount">Enter a positive amount</string>
+    <string name="save_expense">Save expense</string>
+
+    <!-- Notifications (S6, S12, S13) -->
+    <string name="notifications_title">Notifications</string>
+    <plurals name="unread_notifications">
+        <item quantity="one">%d unread notification</item>
+        <item quantity="other">%d unread notifications</item>
+    </plurals>
+    <string name="mark_all_read">Mark all as read</string>
+    <string name="send_reminder_cd">Send repayment reminder</string>
+    <string name="notification_settings_title">Notification settings</string>
+    <string name="notification_settings_header">Manage your notifications</string>
+    <string name="notification_settings_subtitle">Choose which updates you want to receive.</string>
+    <string name="notification_categories">Notification categories</string>
+    <string name="setting_all_title">Enable notifications</string>
+    <string name="setting_all_description">Turn all notifications on or off</string>
+    <string name="setting_expenses_title">New expenses</string>
+    <string name="setting_expenses_description">When someone adds a new expense</string>
+    <string name="setting_payments_title">Payments</string>
+    <string name="setting_payments_description">Updates about completed payments</string>
+    <string name="setting_groups_title">Group updates</string>
+    <string name="setting_groups_description">When someone joins or updates a group</string>
+    <string name="setting_reminders_title">Repayment reminders</string>
+    <string name="setting_reminders_description">Reminders about pending repayments</string>
+    <string name="lock_screen_privacy_note">Sensitive financial information is hidden from notifications displayed on the lock screen.</string>
+    <string name="reminder_title">Repayment reminder</string>
+    <string name="reminder_subtitle">Send a friendly repayment reminder.</string>
+    <string name="reminder_select_group">Select group</string>
+    <string name="reminder_select_member">Select member</string>
+    <string name="reminder_message_label">Message</string>
+    <string name="reminder_default_message">Hey! Just a friendly reminder about the pending repayment.</string>
+    <string name="send_reminder">Send reminder</string>
+    <string name="reminder_sent">Reminder sent successfully!</string>
 </resources>
