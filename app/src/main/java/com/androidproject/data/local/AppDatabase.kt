@@ -5,9 +5,20 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [ExpenseEntity::class, OutboxEntity::class], version = 1)
+@Database(
+    entities = [
+        ExpenseEntity::class,
+        ExpenseSplitEntity::class,
+        GroupEntity::class,
+        MemberEntity::class,
+        OutboxEntity::class
+    ],
+    version = 2,
+    exportSchema = false
+)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun expenseDao(): ExpenseDao
+    abstract fun groupDao(): GroupDao
 
     companion object {
         @Volatile
@@ -19,7 +30,9 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "expense_database"
-                ).build()
+                )
+                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .build()
                 INSTANCE = instance
                 instance
             }
