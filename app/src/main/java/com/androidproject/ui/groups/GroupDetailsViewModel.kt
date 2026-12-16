@@ -8,17 +8,20 @@ import com.androidproject.data.ExpenseRepository
 import com.androidproject.data.GroupRepository
 import com.androidproject.data.local.ExpenseEntity
 import com.androidproject.data.local.GroupEntity
+import com.androidproject.data.local.MemberEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
 class GroupDetailsViewModel(
     savedStateHandle: SavedStateHandle,
     observeGroup: (String) -> Flow<GroupEntity?>,
     getExpenses: (String) -> Flow<List<ExpenseEntity>>,
-    connectivity: ConnectivityObserver
+    connectivity: ConnectivityObserver,
+    observeMembers: (String) -> Flow<List<MemberEntity>> = { flowOf(emptyList()) }
 ) : ViewModel() {
 
     constructor(
@@ -30,7 +33,8 @@ class GroupDetailsViewModel(
         savedStateHandle = savedStateHandle,
         observeGroup = groupRepository::observeGroup,
         getExpenses = expenseRepository::getExpenses,
-        connectivity = connectivity
+        connectivity = connectivity,
+        observeMembers = groupRepository::observeMembers
     )
 
     private val groupId: String = checkNotNull(savedStateHandle.get<String>(GROUP_ID_ARG))
@@ -39,9 +43,15 @@ class GroupDetailsViewModel(
         combine(
             observeGroup(groupId),
             getExpenses(groupId),
+            observeMembers(groupId),
             connectivity.isOnline
-        ) { group, entities, isOnline ->
-            val expenses = entities.map { it.toUi() }
+        ) { group, entities, members, isOnline ->
+            val memberNamesById = members.associate { it.userId to it.displayName }
+            val expenses = entities.map { entity ->
+                entity.toUi(
+                    payerName = memberNamesById[entity.paidByUserId] ?: entity.paidByUserId
+                )
+            }
             GroupDetailsUiState(
                 groupName = group?.name.orEmpty(),
                 description = group?.description.orEmpty(),
@@ -57,11 +67,11 @@ class GroupDetailsViewModel(
         )
 }
 
-internal fun ExpenseEntity.toUi() = ExpenseUi(
+internal fun ExpenseEntity.toUi(payerName: String = paidByUserId) = ExpenseUi(
     id = id,
     title = title,
     amount = amount,
-    paidBy = paidByUserId,
+    paidBy = payerName,
     syncStatus = syncStatus.toSyncStatus()
 )
 

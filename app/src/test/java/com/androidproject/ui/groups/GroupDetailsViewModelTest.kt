@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.androidproject.data.ConnectivityObserver
 import com.androidproject.data.local.ExpenseEntity
 import com.androidproject.data.local.GroupEntity
+import com.androidproject.data.local.MemberEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -31,8 +32,8 @@ class GroupDetailsViewModelTest {
         override val isOnline: Flow<Boolean> = online
     }
 
-    private fun entity(id: String, status: String = "SYNCED") =
-        ExpenseEntity(id, "1", "Expense $id", 10.0, "u1", syncStatus = status)
+    private fun entity(id: String, status: String = "SYNCED", paidBy: String = "u1") =
+        ExpenseEntity(id, "1", "Expense $id", 10.0, paidBy, syncStatus = status)
 
     @Before
     fun setUp() {
@@ -49,12 +50,14 @@ class GroupDetailsViewModelTest {
         group: MutableStateFlow<GroupEntity?> = MutableStateFlow(
             GroupEntity(id = "1", name = "Odense Trip", description = "Weekend")
         ),
+        members: MutableStateFlow<List<MemberEntity>> = MutableStateFlow(emptyList()),
         connectivity: FakeConnectivity = FakeConnectivity()
     ) = GroupDetailsViewModel(
         savedStateHandle = SavedStateHandle(mapOf(GROUP_ID_ARG to "1")),
         observeGroup = { group },
         getExpenses = { expenses },
-        connectivity = connectivity
+        connectivity = connectivity,
+        observeMembers = { members }
     )
 
     private fun TestScope.viewModel(
@@ -62,9 +65,10 @@ class GroupDetailsViewModelTest {
         group: MutableStateFlow<GroupEntity?> = MutableStateFlow(
             GroupEntity(id = "1", name = "Odense Trip", description = "Weekend")
         ),
+        members: MutableStateFlow<List<MemberEntity>> = MutableStateFlow(emptyList()),
         connectivity: FakeConnectivity = FakeConnectivity()
     ): GroupDetailsViewModel {
-        val vm = createViewModel(expenses, group, connectivity)
+        val vm = createViewModel(expenses, group, members, connectivity)
         backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         return vm
     }
@@ -86,6 +90,24 @@ class GroupDetailsViewModelTest {
         assertEquals(2, state.expenses.size)
         assertEquals(1, state.pendingCount)
         assertEquals(SyncStatus.PENDING, state.expenses[1].syncStatus)
+    }
+
+    @Test
+    fun resolvesPayerDisplayNameFromMembers_withFallbackToUserId() = runTest {
+        val members = MutableStateFlow(
+            listOf(MemberEntity(groupId = "1", userId = "u1", displayName = "Alice"))
+        )
+        val expenses = MutableStateFlow(
+            listOf(
+                entity("1", paidBy = "u1"),
+                entity("2", paidBy = "unknown-id")
+            )
+        )
+        val vm = viewModel(expenses = expenses, members = members)
+        val state = vm.uiState.value
+
+        assertEquals("Alice", state.expenses[0].paidBy)
+        assertEquals("unknown-id", state.expenses[1].paidBy)
     }
 
     @Test
