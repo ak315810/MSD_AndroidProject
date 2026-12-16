@@ -122,6 +122,14 @@ fun GroupSettingsScreen(
                 }
             }
 
+            state.removeMemberError?.let { errorMessage ->
+                Text(
+                    text = errorMessage,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+
             Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.save_changes))
             }

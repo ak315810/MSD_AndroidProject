@@ -37,13 +37,17 @@ object AppViewModelProvider {
             val container = splitFundApplication().container
             GroupDetailsViewModel(
                 savedStateHandle = createSavedStateHandle(),
-                getExpenses = container.expenseRepository::getExpenses,
+                groupRepository = container.groupRepository,
+                expenseRepository = container.expenseRepository,
                 connectivity = container.connectivityObserver
             )
         }
         initializer {
+            val container = splitFundApplication().container
             GroupSettingsViewModel(
-                savedStateHandle = createSavedStateHandle()
+                savedStateHandle = createSavedStateHandle(),
+                groupRepository = container.groupRepository,
+                expenseRepository = container.expenseRepository
             )
         }
         initializer {

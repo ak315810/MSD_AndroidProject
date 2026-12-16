@@ -80,10 +80,10 @@ fun AppNavigation() {
         if (currentRoute != route) {
             navController.navigate(route) {
                 popUpTo("home") {
-                    saveState = true
+                    saveState = false
                 }
                 launchSingleTop = true
-                restoreState = true
+                restoreState = false
             }
         }
     }

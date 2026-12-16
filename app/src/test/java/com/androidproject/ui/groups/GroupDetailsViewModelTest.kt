@@ -3,6 +3,7 @@ package com.androidproject.ui.groups
 import androidx.lifecycle.SavedStateHandle
 import com.androidproject.data.ConnectivityObserver
 import com.androidproject.data.local.ExpenseEntity
+import com.androidproject.data.local.GroupEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -45,19 +46,25 @@ class GroupDetailsViewModelTest {
 
     private fun createViewModel(
         expenses: MutableStateFlow<List<ExpenseEntity>>,
+        group: MutableStateFlow<GroupEntity?> = MutableStateFlow(
+            GroupEntity(id = "1", name = "Odense Trip", description = "Weekend")
+        ),
         connectivity: FakeConnectivity = FakeConnectivity()
     ) = GroupDetailsViewModel(
         savedStateHandle = SavedStateHandle(mapOf(GROUP_ID_ARG to "1")),
+        observeGroup = { group },
         getExpenses = { expenses },
         connectivity = connectivity
     )
 
-    // uiState uses WhileSubscribed, so a collector must be active for it to update
     private fun TestScope.viewModel(
         expenses: MutableStateFlow<List<ExpenseEntity>>,
+        group: MutableStateFlow<GroupEntity?> = MutableStateFlow(
+            GroupEntity(id = "1", name = "Odense Trip", description = "Weekend")
+        ),
         connectivity: FakeConnectivity = FakeConnectivity()
     ): GroupDetailsViewModel {
-        val vm = createViewModel(expenses, connectivity)
+        val vm = createViewModel(expenses, group, connectivity)
         backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         return vm
     }
@@ -70,10 +77,12 @@ class GroupDetailsViewModelTest {
     }
 
     @Test
-    fun afterFirstEmission_showsExpensesAndPendingCount() = runTest {
+    fun afterFirstEmission_showsGroupDetailsExpensesAndPendingCount() = runTest {
         val vm = viewModel(MutableStateFlow(listOf(entity("1"), entity("2", "PENDING"))))
         val state = vm.uiState.value
         assertFalse(state.isLoading)
+        assertEquals("Odense Trip", state.groupName)
+        assertEquals("Weekend", state.description)
         assertEquals(2, state.expenses.size)
         assertEquals(1, state.pendingCount)
         assertEquals(SyncStatus.PENDING, state.expenses[1].syncStatus)
@@ -96,7 +105,7 @@ class GroupDetailsViewModelTest {
     @Test
     fun connectivityChange_updatesOfflineFlag() = runTest {
         val connectivity = FakeConnectivity()
-        val vm = viewModel(MutableStateFlow(emptyList()), connectivity)
+        val vm = viewModel(MutableStateFlow(emptyList()), connectivity = connectivity)
 
         connectivity.online.value = false
         assertTrue(vm.uiState.value.isOffline)
