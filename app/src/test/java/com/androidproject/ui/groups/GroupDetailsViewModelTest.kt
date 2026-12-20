@@ -3,6 +3,8 @@ package com.androidproject.ui.groups
 import androidx.lifecycle.SavedStateHandle
 import com.androidproject.data.ConnectivityObserver
 import com.androidproject.data.local.ExpenseEntity
+import com.androidproject.data.local.GroupEntity
+import com.androidproject.data.local.MemberEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -30,8 +32,8 @@ class GroupDetailsViewModelTest {
         override val isOnline: Flow<Boolean> = online
     }
 
-    private fun entity(id: String, status: String = "SYNCED") =
-        ExpenseEntity(id, "1", "Expense $id", 10.0, "u1", syncStatus = status)
+    private fun entity(id: String, status: String = "SYNCED", paidBy: String = "u1") =
+        ExpenseEntity(id, "1", "Expense $id", 10.0, paidBy, syncStatus = status)
 
     @Before
     fun setUp() {
@@ -45,19 +47,28 @@ class GroupDetailsViewModelTest {
 
     private fun createViewModel(
         expenses: MutableStateFlow<List<ExpenseEntity>>,
+        group: MutableStateFlow<GroupEntity?> = MutableStateFlow(
+            GroupEntity(id = "1", name = "Odense Trip", description = "Weekend")
+        ),
+        members: MutableStateFlow<List<MemberEntity>> = MutableStateFlow(emptyList()),
         connectivity: FakeConnectivity = FakeConnectivity()
     ) = GroupDetailsViewModel(
         savedStateHandle = SavedStateHandle(mapOf(GROUP_ID_ARG to "1")),
+        observeGroup = { group },
         getExpenses = { expenses },
-        connectivity = connectivity
+        connectivity = connectivity,
+        observeMembers = { members }
     )
 
-    // uiState uses WhileSubscribed, so a collector must be active for it to update
     private fun TestScope.viewModel(
         expenses: MutableStateFlow<List<ExpenseEntity>>,
+        group: MutableStateFlow<GroupEntity?> = MutableStateFlow(
+            GroupEntity(id = "1", name = "Odense Trip", description = "Weekend")
+        ),
+        members: MutableStateFlow<List<MemberEntity>> = MutableStateFlow(emptyList()),
         connectivity: FakeConnectivity = FakeConnectivity()
     ): GroupDetailsViewModel {
-        val vm = createViewModel(expenses, connectivity)
+        val vm = createViewModel(expenses, group, members, connectivity)
         backgroundScope.launch(dispatcher) { vm.uiState.collect {} }
         return vm
     }
@@ -70,13 +81,33 @@ class GroupDetailsViewModelTest {
     }
 
     @Test
-    fun afterFirstEmission_showsExpensesAndPendingCount() = runTest {
+    fun afterFirstEmission_showsGroupDetailsExpensesAndPendingCount() = runTest {
         val vm = viewModel(MutableStateFlow(listOf(entity("1"), entity("2", "PENDING"))))
         val state = vm.uiState.value
         assertFalse(state.isLoading)
+        assertEquals("Odense Trip", state.groupName)
+        assertEquals("Weekend", state.description)
         assertEquals(2, state.expenses.size)
         assertEquals(1, state.pendingCount)
         assertEquals(SyncStatus.PENDING, state.expenses[1].syncStatus)
+    }
+
+    @Test
+    fun resolvesPayerDisplayNameFromMembers_withFallbackToUserId() = runTest {
+        val members = MutableStateFlow(
+            listOf(MemberEntity(groupId = "1", userId = "u1", displayName = "Alice"))
+        )
+        val expenses = MutableStateFlow(
+            listOf(
+                entity("1", paidBy = "u1"),
+                entity("2", paidBy = "unknown-id")
+            )
+        )
+        val vm = viewModel(expenses = expenses, members = members)
+        val state = vm.uiState.value
+
+        assertEquals("Alice", state.expenses[0].paidBy)
+        assertEquals("unknown-id", state.expenses[1].paidBy)
     }
 
     @Test
@@ -96,7 +127,7 @@ class GroupDetailsViewModelTest {
     @Test
     fun connectivityChange_updatesOfflineFlag() = runTest {
         val connectivity = FakeConnectivity()
-        val vm = viewModel(MutableStateFlow(emptyList()), connectivity)
+        val vm = viewModel(MutableStateFlow(emptyList()), connectivity = connectivity)
 
         connectivity.online.value = false
         assertTrue(vm.uiState.value.isOffline)
