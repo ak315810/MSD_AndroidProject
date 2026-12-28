@@ -65,6 +65,8 @@ dependencies {
     // WorkManager (background sync with backoff)
     implementation(libs.androidx.work.runtime.ktx)
 
+    implementation(libs.androidx.datastore.preferences)
+
     implementation(libs.androidx.compose.material.icons.extended)
 
     implementation(libs.androidx.lifecycle.runtime.compose)

@@ -16,6 +16,11 @@ import com.androidproject.ui.groups.Group
 import com.androidproject.ui.groups.HomeScreen
 import com.androidproject.ui.groups.MyGroupsScreen
 import com.androidproject.ui.groups.AddGroupScreen
+import com.androidproject.ui.notifications.NotificationsScreen
+import com.androidproject.ui.notifications.NotificationSettingsScreen
+import com.androidproject.ui.notifications.RepaymentReminderScreen
+import com.androidproject.ui.notifications.NotificationHelper
+import androidx.compose.ui.platform.LocalContext
 
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.navigation.NavType
@@ -27,10 +32,22 @@ import com.androidproject.ui.groups.GroupSettingsRoute
 // S9 (group details) and S11 (group settings)
 private const val GROUP_DETAILS_ROUTE = "group/{$GROUP_ID_ARG}"
 private const val GROUP_SETTINGS_ROUTE = "group/{$GROUP_ID_ARG}/settings"
+
+// S6, S12 and S13 (notifications)
+private const val NOTIFICATIONS_ROUTE = "notifications"
+private const val NOTIFICATION_SETTINGS_ROUTE = "notification_settings"
+private const val REPAYMENT_REMINDER_ROUTE = "repayment_reminder"
+
 @Composable
 fun AppNavigation() {
 
     val navController = rememberNavController()
+
+    val context = LocalContext.current
+
+    val notificationHelper = remember(context) {
+        NotificationHelper(context)
+    }
 
     val groups = remember {
         mutableStateListOf(
@@ -75,7 +92,7 @@ fun AppNavigation() {
                         navigateToTab("groups")
                     },
                     onNotificationsClick = {
-                        // TODO: Connect S6 when Ania finishes it
+                        navigateToTab(NOTIFICATIONS_ROUTE)
                     },
                     onProfileClick = {
                         // TODO: Connect S7 when Diego finishes it
@@ -163,6 +180,45 @@ fun AppNavigation() {
                     onGroupDeleted = {
                         groups.removeAll { it.id.toString() == groupId }
                         navController.popBackStack("groups", inclusive = false)
+                    }
+                )
+            }
+
+            // S6: Notifications center
+            composable(NOTIFICATIONS_ROUTE) {
+                NotificationsScreen(
+                    onSettingsClick = {
+                        navController.navigate(NOTIFICATION_SETTINGS_ROUTE)
+                    },
+                    onSendReminderClick = {
+                        navController.navigate(REPAYMENT_REMINDER_ROUTE)
+                    }
+                )
+            }
+
+            // S13: Notification settings
+            composable(NOTIFICATION_SETTINGS_ROUTE) {
+                NotificationSettingsScreen(
+                    onBackClick = {
+                        navController.popBackStack()
+                    }
+                )
+            }
+
+            // S12: Repayment reminder
+            composable(REPAYMENT_REMINDER_ROUTE) {
+                RepaymentReminderScreen(
+                    onBackClick = {
+                        navController.popBackStack()
+                    },
+                    onReminderSent = {
+                        notificationHelper.showNotification(
+                            id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
+                            title = "Repayment reminder",
+                            message = "A repayment reminder has been sent."
+                        )
+
+                        navController.popBackStack()
                     }
                 )
             }
