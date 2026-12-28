@@ -31,7 +31,6 @@ fun BottomNavigationBar(
         NavigationBarItem(
             selected = currentRoute == "notifications",
             onClick = onNotificationsClick,
-            enabled = false,
             icon = { Text("♧") },
             label = { Text("Notifications") }
         )

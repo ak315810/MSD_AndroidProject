@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
 import com.androidproject.data.local.NotificationPreferences
+import com.androidproject.data.local.NotificationRepository
+import com.androidproject.data.local.NotificationRecord
 import kotlinx.coroutines.launch
 
 data class NotificationItem(
@@ -39,44 +41,18 @@ fun NotificationsScreen(
 
     val context = LocalContext.current
 
-    val notificationPreferences = remember {
-        NotificationPreferences(context)
+    val notificationRepository = remember {
+        NotificationRepository(context.applicationContext)
     }
 
-    val readNotificationIds by notificationPreferences
-        .readNotificationIds
-        .collectAsStateWithLifecycle(initialValue = emptySet())
+    val notifications by notificationRepository
+        .notifications
+        .collectAsStateWithLifecycle(initialValue = emptyList())
 
     val coroutineScope = rememberCoroutineScope()
 
-    val notifications = listOf(
-        NotificationItem(
-            1, "New group expense",
-            "A new expense was added to Erasmus Flat.",
-            "10 minutes ago", "💰"
-        ),
-        NotificationItem(
-            2, "Payment received",
-            "A group member marked a payment as completed.",
-            "1 hour ago", "💸"
-        ),
-        NotificationItem(
-            3, "New group member",
-            "Someone joined Copenhagen Trip.",
-            "Yesterday", "👥"
-        ),
-        NotificationItem(
-            4, "Repayment reminder",
-            "You have a new repayment reminder.",
-            "Yesterday", "🔔"
-        )
-    )
-
-    val displayedNotifications = notifications.map { notification ->
-        notification.copy(
-            isRead = notification.id.toString() in readNotificationIds
-        )
-    }
+    val displayedNotifications = notifications
+        .sortedByDescending { it.id }
 
     val unreadCount = displayedNotifications.count { !it.isRead }
 
@@ -124,9 +100,7 @@ fun NotificationsScreen(
                 TextButton(
                     onClick = {
                         coroutineScope.launch {
-                            notificationPreferences.markAllAsRead(
-                                notifications.map { it.id.toString() }.toSet()
-                            )
+                            notificationRepository.markAllAsRead()
                         }
                     }
                 ) {
@@ -150,9 +124,7 @@ fun NotificationsScreen(
                             .clickable {
                                 if (!notification.isRead) {
                                     coroutineScope.launch {
-                                        notificationPreferences.markAsRead(
-                                            notification.id.toString()
-                                        )
+                                        notificationRepository.markAsRead(notification.id)
                                     }
                                 }
                             },

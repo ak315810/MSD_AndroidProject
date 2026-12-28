@@ -28,6 +28,15 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import com.androidproject.data.local.NotificationRepository
+import com.androidproject.data.local.NotificationRecord
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,6 +44,15 @@ fun RepaymentReminderScreen(
     onBackClick: () -> Unit = {},
     onReminderSent: () -> Unit = {}
 ) {
+
+    val context = LocalContext.current
+
+    val repository = remember(context) {
+        NotificationRepository(context)
+    }
+
+    val scope = rememberCoroutineScope()
+
     val groups = listOf(
         "Erasmus Flat",
         "Copenhagen Trip",
@@ -201,8 +219,31 @@ fun RepaymentReminderScreen(
 
             Button(
                 onClick = {
-                    reminderSent = true
-                    onReminderSent()
+                    scope.launch {
+                        repository.addNotification(
+                            NotificationRecord(
+                                id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
+                                title = "Repayment Reminder",
+                                message = "$selectedMember: $message",
+                                time = SimpleDateFormat(
+                                    "dd.MM.yyyy HH:mm",
+                                    Locale.getDefault()
+                                ).format(Date()),
+                                icon = "reminder",
+                                isRead = false
+                            )
+                        )
+
+                        NotificationHelper(context).showNotification(
+                            id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
+                            title = "Repayment Reminder",
+                            message = "$selectedMember: $message",
+                            type = NotificationType.REMINDER
+                        )
+
+                        reminderSent = true
+                        onReminderSent()
+                    }
                 },
                 enabled = selectedMember.isNotBlank() &&
                         message.isNotBlank(),
