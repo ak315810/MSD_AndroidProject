@@ -2,113 +2,179 @@
 package com.androidproject.ui.navigation
 
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 
-import com.androidproject.ui.groups.Group
+import com.androidproject.ui.groups.GroupsViewModel
 import com.androidproject.ui.groups.HomeScreen
 import com.androidproject.ui.groups.MyGroupsScreen
 import com.androidproject.ui.groups.AddGroupScreen
+import androidx.navigation.NavHostController
+import com.androidproject.ui.groups.GROUP_ID_ARG
+import com.androidproject.ui.groups.GroupDetailsRoute
+import com.androidproject.ui.groups.GroupSettingsRoute
+import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.compose.navigation
+import com.androidproject.data.AuthRepository
+import com.androidproject.ui.auth.AuthRoutes
+import com.androidproject.ui.auth.LoginRoute
+import com.androidproject.ui.auth.ProfileRoute
+import com.androidproject.ui.auth.RegisterRoute
+import com.androidproject.ui.auth.WelcomeScreen
+
 import com.androidproject.ui.notifications.NotificationsScreen
 import com.androidproject.ui.notifications.NotificationSettingsScreen
 import com.androidproject.ui.notifications.RepaymentReminderScreen
 import com.androidproject.ui.notifications.NotificationHelper
-import androidx.compose.ui.platform.LocalContext
 
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.navigation.NavType
-import androidx.navigation.navArgument
-import com.androidproject.ui.groups.GROUP_ID_ARG
-import com.androidproject.ui.groups.GroupDetailsRoute
-import com.androidproject.ui.groups.GroupSettingsRoute
+import com.androidproject.ui.theme.AndroidProjectTheme
 
-// S9 (group details) and S11 (group settings)
+// Group routes (S9 and S11)
 private const val GROUP_DETAILS_ROUTE = "group/{$GROUP_ID_ARG}"
 private const val GROUP_SETTINGS_ROUTE = "group/{$GROUP_ID_ARG}/settings"
-
-// S6, S12 and S13 (notifications)
-private const val NOTIFICATIONS_ROUTE = "notifications"
-private const val NOTIFICATION_SETTINGS_ROUTE = "notification_settings"
-private const val REPAYMENT_REMINDER_ROUTE = "repayment_reminder"
 
 @Composable
 fun AppNavigation() {
 
     val navController = rememberNavController()
 
+    // Skip the welcome flow when a saved session exists (decided once, at startup)
     val context = LocalContext.current
 
     val notificationHelper = remember(context) {
         NotificationHelper(context)
     }
 
-    val groups = remember {
-        mutableStateListOf(
-            Group(1, "Erasmus Flat", 4),
-            Group(2, "Copenhagen Trip", 6),
-            Group(3, "Birthday Party", 8)
-        )
+    val startDestination = remember {
+        if (AuthRepository.getInstance(context.applicationContext).isLoggedIn()) {
+            "home"
+        } else {
+            AuthRoutes.GRAPH
+        }
     }
 
+    // created here (NavHost level) so every screen shares the same instance
+    val groupsViewModel: GroupsViewModel = viewModel()
+    val groups by groupsViewModel.groups.collectAsStateWithLifecycle()
+
+    // Observe the current destination
     val backStackEntry = navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry.value?.destination?.route
 
-    val isGroupDetailFlow = currentRoute?.startsWith("group/") == true
-
     val groupIdArguments = listOf(
-        navArgument(GROUP_ID_ARG) { type = NavType.StringType }
+        navArgument(GROUP_ID_ARG) {
+            type = NavType.StringType
+        }
     )
 
-
+    // Navigation between main tabs
     fun navigateToTab(route: String) {
         if (currentRoute != route) {
             navController.navigate(route) {
                 popUpTo("home") {
-                    saveState = true
+                    saveState = false
                 }
                 launchSingleTop = true
-                restoreState = true
+                restoreState = false
             }
         }
     }
 
     Scaffold(
         bottomBar = {
-            if (currentRoute != "add_group") {
-
+            // Hidden on secondary screens and the auth flow; currentRoute is null for a moment on start-up
+            if (currentRoute != null &&
+                currentRoute !in listOf("add_group", "notification_settings", "repayment_reminder") &&
+                currentRoute !in AuthRoutes.authFlow
+            ) {
                 BottomNavigationBar(
                     currentRoute = currentRoute,
+
                     onHomeClick = {
                         navigateToTab("home")
                     },
+
                     onGroupsClick = {
                         navigateToTab("groups")
                     },
+
                     onNotificationsClick = {
-                        navigateToTab(NOTIFICATIONS_ROUTE)
+                        navigateToTab("notifications")
                     },
+
                     onProfileClick = {
-                        // TODO: Connect S7 when Diego finishes it
+                        navigateToTab(AuthRoutes.PROFILE)
                     }
                 )
-
             }
         }
     ) { innerPadding ->
 
         NavHost(
             navController = navController,
-            startDestination = "home",
+            startDestination = startDestination,
             modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
         ) {
 
+            // S1-S3 as a nested graph, so it can be removed from the back stack as one block
+            // after login (back from Home should not return to the login screen)
+            navigation(startDestination = AuthRoutes.WELCOME, route = AuthRoutes.GRAPH) {
+                composable(AuthRoutes.WELCOME) {
+                    WelcomeScreen(
+                        onLoginClick = { navController.navigate(AuthRoutes.LOGIN) },
+                        onRegisterClick = { navController.navigate(AuthRoutes.REGISTER) }
+                    )
+                }
+                composable(AuthRoutes.LOGIN) {
+                    LoginRoute(
+                        onBack = { navController.popBackStack() },
+                        onLoggedIn = { navController.navigateToHomeClearingAuth() },
+                        onRegisterClick = {
+                            navController.navigate(AuthRoutes.REGISTER) {
+                                popUpTo(AuthRoutes.WELCOME)
+                            }
+                        }
+                    )
+                }
+                composable(AuthRoutes.REGISTER) {
+                    RegisterRoute(
+                        onBack = { navController.popBackStack() },
+                        onRegistered = { navController.navigateToHomeClearingAuth() },
+                        onLoginClick = {
+                            navController.navigate(AuthRoutes.LOGIN) {
+                                popUpTo(AuthRoutes.WELCOME)
+                            }
+                        }
+                    )
+                }
+            }
+
+            // S7: profile settings
+            composable(AuthRoutes.PROFILE) {
+                ProfileRoute(
+                    onLoggedOut = {
+                        navController.navigate(AuthRoutes.GRAPH) {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                        }
+                    }
+                )
+            }
+
+            // S4 - Home
             composable("home") {
                 HomeScreen(
                     onMyGroupsClick = {
@@ -120,84 +186,101 @@ fun AppNavigation() {
                 )
             }
 
+            // S5 - My Groups
             composable("groups") {
                 MyGroupsScreen(
                     groups = groups,
-                    onGroupClick = {  groupId ->
+
+                    onGroupClick = { groupId ->
                         navController.navigate("group/$groupId")
                     },
+
                     onAddGroupClick = {
                         navController.navigate("add_group")
                     }
                 )
             }
 
+            // S8 - Add Group
             composable("add_group") {
                 AddGroupScreen(
                     onCreateGroup = { name, description ->
-                        val newId =
-                            (groups.maxOfOrNull { it.id } ?: 0) + 1
-
-                        groups.add(
-                            Group(
-                                id = newId,
-                                name = name,
-                                members = 1
-                            )
-                        )
-
+                        groupsViewModel.addGroup(name, description)
                         navController.popBackStack()
                     },
+
                     onCancel = {
                         navController.popBackStack()
                     }
                 )
             }
-            // S9: group details
+
+            // S9 - Group Details
             composable(
                 route = GROUP_DETAILS_ROUTE,
                 arguments = groupIdArguments
             ) { entry ->
-                val groupId = entry.arguments?.getString(GROUP_ID_ARG).orEmpty()
+
+                val groupId =
+                    entry.arguments?.getString(GROUP_ID_ARG).orEmpty()
 
                 GroupDetailsRoute(
-                    onBack = { navController.popBackStack() },
-                    onOpenSettings = { navController.navigate("group/$groupId/settings") },
+                    onBack = {
+                        navController.popBackStack()
+                    },
+
+                    onOpenSettings = {
+                        navController.navigate(
+                            "group/$groupId/settings"
+                        )
+                    },
+
                     onAddExpense = {
-                        // TODO: navigate to S10 (add expense) when it is merged
+                        // TODO: Connect S10
                     }
                 )
             }
-            // S11: group settings
+
+            // S11 - Group Settings
             composable(
                 route = GROUP_SETTINGS_ROUTE,
                 arguments = groupIdArguments
             ) { entry ->
-                val groupId = entry.arguments?.getString(GROUP_ID_ARG).orEmpty()
+
+                val groupId =
+                    entry.arguments?.getString(GROUP_ID_ARG).orEmpty()
 
                 GroupSettingsRoute(
-                    onBack = { navController.popBackStack() },
+                    onBack = {
+                        navController.popBackStack()
+                    },
+
                     onGroupDeleted = {
-                        groups.removeAll { it.id.toString() == groupId }
+                        groupsViewModel.removeGroup(groupId)
                         navController.popBackStack("groups", inclusive = false)
                     }
                 )
             }
 
-            // S6: Notifications center
-            composable(NOTIFICATIONS_ROUTE) {
+            // S6 - Notifications
+            composable("notifications") {
                 NotificationsScreen(
                     onSettingsClick = {
-                        navController.navigate(NOTIFICATION_SETTINGS_ROUTE)
+                        navController.navigate(
+                            "notification_settings"
+                        )
                     },
+
                     onSendReminderClick = {
-                        navController.navigate(REPAYMENT_REMINDER_ROUTE)
+                        navController.navigate(
+                            "repayment_reminder"
+                        )
                     }
                 )
             }
 
-            // S13: Notification settings
-            composable(NOTIFICATION_SETTINGS_ROUTE) {
+            // S13 - Notification Settings
+            composable("notification_settings") {
                 NotificationSettingsScreen(
                     onBackClick = {
                         navController.popBackStack()
@@ -205,19 +288,19 @@ fun AppNavigation() {
                 )
             }
 
-            // S12: Repayment reminder
-            composable(REPAYMENT_REMINDER_ROUTE) {
+            // S12 - Send Repayment Reminder
+            composable("repayment_reminder") {
                 RepaymentReminderScreen(
                     onBackClick = {
                         navController.popBackStack()
                     },
+
                     onReminderSent = {
                         notificationHelper.showNotification(
                             id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
                             title = "Repayment reminder",
                             message = "A repayment reminder has been sent."
                         )
-
                         navController.popBackStack()
                     }
                 )
@@ -227,14 +310,19 @@ fun AppNavigation() {
 }
 
 
-@androidx.compose.ui.tooling.preview.Preview(
+private fun NavHostController.navigateToHomeClearingAuth() {
+    navigate("home") {
+        popUpTo(AuthRoutes.GRAPH) { inclusive = true }
+    }
+}
+
+@Preview(
     showBackground = true,
     showSystemUi = true
 )
 @Composable
 fun AppNavigationPreview() {
-    com.androidproject.ui.theme.AndroidProjectTheme {
+    AndroidProjectTheme {
         AppNavigation()
     }
 }
-

@@ -1,21 +1,18 @@
+
 package com.androidproject.data
 
 import android.content.Context
-import androidx.work.BackoffPolicy
-import androidx.work.Constraints
-import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import com.androidproject.data.local.ExpenseDao
 import com.androidproject.data.local.ExpenseEntity
+import com.androidproject.data.local.ExpenseSplitEntity
 import com.androidproject.data.local.OutboxEntity
-import com.androidproject.data.sync.SyncWorker
-import kotlinx.coroutines.flow.Flow
-import java.util.concurrent.TimeUnit
 import com.androidproject.data.local.NotificationRepository
 import com.androidproject.data.local.NotificationRecord
+import com.androidproject.data.sync.SyncWorker
+import com.androidproject.domain.findPossibleDuplicate
 import com.androidproject.ui.notifications.NotificationHelper
 import com.androidproject.ui.notifications.NotificationType
+import kotlinx.coroutines.flow.Flow
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -30,31 +27,80 @@ class ExpenseRepository(
         return expenseDao.getExpenses(groupId)
     }
 
-    // Local-first write (< 100ms, NFR-K2 and NFR-K3)
+    fun getSplitsForGroup(groupId: String): Flow<List<ExpenseSplitEntity>> {
+        return expenseDao.getSplitsForGroup(groupId)
+    }
+
+    fun getSplitsForExpense(expenseId: String): Flow<List<ExpenseSplitEntity>> {
+        return expenseDao.getSplitsForExpense(expenseId)
+    }
+
+    // Checked before saving so the user can confirm if the expense looks already added
+    suspend fun findDuplicateOf(expense: ExpenseEntity): ExpenseEntity? {
+        return findPossibleDuplicate(expense, expenseDao.getExpensesOnce(expense.groupId))
+    }
+
+    // Preserved 1-arg signature so existing AddExpenseViewModel compiles without changes
     suspend fun addExpense(expense: ExpenseEntity) {
-        // 1. Save expense locally
-        expenseDao.insertExpense(
-            expense.copy(syncStatus = "PENDING")
+        expenseDao.insertExpenseWithOutbox(
+            expense.copy(syncStatus = "PENDING"),
+            OutboxEntity(
+                entityType = OutboxEntity.TYPE_EXPENSE,
+                entityId = expense.id,
+                action = OutboxEntity.ACTION_UPSERT
+            )
         )
+        SyncWorker.enqueue(context)
+        notifyExpenseAdded(expense)
+    }
 
-        // 2. Add to outbox
-        expenseDao.insertOutbox(
-            OutboxEntity(expenseId = expense.id)
+    // New atomic write saving expense + participant splits + outbox (Task 3)
+    suspend fun addExpenseWithSplits(
+        expense: ExpenseEntity,
+        splits: List<ExpenseSplitEntity>
+    ) {
+        expenseDao.insertExpenseWithSplitsAndOutbox(
+            expense = expense.copy(syncStatus = "PENDING"),
+            splits = splits,
+            outbox = OutboxEntity(
+                entityType = OutboxEntity.TYPE_EXPENSE,
+                entityId = expense.id,
+                action = OutboxEntity.ACTION_UPSERT
+            )
         )
+        SyncWorker.enqueue(context)
+        notifyExpenseAdded(expense)
+    }
 
-        // 3. Schedule synchronization
-        scheduleSync()
+    // Settle-up / "Mark as paid" support (Task 4)
+    suspend fun markSplitSettled(expenseId: String, userId: String, settled: Boolean = true) {
+        expenseDao.updateSplitSettled(expenseId, userId, settled)
+    }
 
-        // 4. Create notification
-        val notificationId =
-            (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
+    // Delete expense local-first + outbox
+    suspend fun deleteExpense(expenseId: String) {
+        expenseDao.deleteExpenseWithOutbox(
+            expenseId = expenseId,
+            outbox = OutboxEntity(
+                entityType = OutboxEntity.TYPE_EXPENSE,
+                entityId = expenseId,
+                action = OutboxEntity.ACTION_DELETE
+            )
+        )
+        SyncWorker.enqueue(context)
+    }
 
+    // Helper for GroupSettings (S11): true only if user has 0 unpaid expenses in the group
+    suspend fun canRemoveMember(groupId: String, userId: String): Boolean {
+        return expenseDao.countActiveExpensesForUser(groupId, userId) == 0
+    }
+
+    private suspend fun notifyExpenseAdded(expense: ExpenseEntity) {
+        val notificationId = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
         val title = "New expense added"
-        val message = "${expense.title} – ${expense.amount}"
+        val message = "${expense.title} - ${expense.amount}"
 
-        val notificationRepository = NotificationRepository(context)
-
-        notificationRepository.addNotification(
+        NotificationRepository(context).addNotification(
             NotificationRecord(
                 id = notificationId,
                 title = title,
@@ -74,23 +120,5 @@ class ExpenseRepository(
             message = message,
             type = NotificationType.EXPENSE
         )
-    }
-
-    private fun scheduleSync() {
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .build()
-
-        val syncRequest = OneTimeWorkRequestBuilder<SyncWorker>()
-            .setConstraints(constraints)
-            // Exponential backoff: starts at 10 seconds (10s, 20s, 40s...)
-            .setBackoffCriteria(
-                BackoffPolicy.EXPONENTIAL,
-                10,
-                TimeUnit.SECONDS
-            )
-            .build()
-
-        WorkManager.getInstance(context).enqueue(syncRequest)
     }
 }
