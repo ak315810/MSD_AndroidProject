@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.androidproject.data.ExpenseRepository
+import com.androidproject.data.local.ExpenseEntity
+import com.androidproject.data.local.ExpenseSplitEntity
 import com.androidproject.domain.DebtAlgorithm
 import com.androidproject.domain.DebtSettlement
 import com.androidproject.domain.Expense
@@ -31,6 +33,9 @@ class BalancesViewModel(
     private val _uiState = MutableStateFlow(BalancesUiState())
     val uiState: StateFlow<BalancesUiState> = _uiState.asStateFlow()
 
+    private var latestExpenses: List<ExpenseEntity> = emptyList()
+    private var latestSplits: List<ExpenseSplitEntity> = emptyList()
+
     init {
         observeBalances()
     }
@@ -41,6 +46,9 @@ class BalancesViewModel(
                 expenseRepository.getExpenses(groupId),
                 expenseRepository.getSplitsForGroup(groupId)
             ) { expenses, splits ->
+                latestExpenses = expenses
+                latestSplits = splits
+
                 val splitsByExpense = splits.groupBy { it.expenseId }
                 val algoExpenses = expenses.mapNotNull { entity ->
                     val expenseSplits = splitsByExpense[entity.id].orEmpty()
@@ -59,6 +67,29 @@ class BalancesViewModel(
                 _uiState.value = BalancesUiState(
                     settlements = settlements,
                     isLoading = false
+                )
+            }
+        }
+    }
+
+    fun markSettlementAsPaid(settlement: DebtSettlement) {
+        val creditorExpenseIds = latestExpenses
+            .filter { it.paidByUserId == settlement.creditorId }
+            .map { it.id }
+            .toSet()
+
+        val splitsToSettle = latestSplits.filter {
+            !it.isSettled &&
+                it.userId == settlement.debtorId &&
+                it.expenseId in creditorExpenseIds
+        }
+
+        viewModelScope.launch {
+            splitsToSettle.forEach { split ->
+                expenseRepository.markSplitSettled(
+                    expenseId = split.expenseId,
+                    userId = split.userId,
+                    settled = true
                 )
             }
         }
