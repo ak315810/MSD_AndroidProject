@@ -44,10 +44,6 @@ import com.androidproject.ui.notifications.RepaymentReminderScreen
 
 import com.androidproject.ui.theme.AndroidProjectTheme
 
-// Group routes (S9 and S11)
-private const val GROUP_DETAILS_ROUTE = "group/{$GROUP_ID_ARG}"
-private const val GROUP_SETTINGS_ROUTE = "group/{$GROUP_ID_ARG}/settings"
-
 @Composable
 fun AppNavigation() {
 
@@ -55,9 +51,10 @@ fun AppNavigation() {
 
     // Skip the welcome flow when a saved session exists
     val context = LocalContext.current
+
     val startDestination = remember {
         if (AuthRepository.getInstance(context.applicationContext).isLoggedIn()) {
-            "home"
+            NavigationRoutes.HOME
         } else {
             AuthRoutes.GRAPH
         }
@@ -74,6 +71,9 @@ fun AppNavigation() {
     val backStackEntry = navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry.value?.destination?.route
 
+    // Show bottom navigation only on destinations associated with a main tab
+    val showBottomBar = bottomNavigationTabForRoute(currentRoute) != null
+
     val groupIdArguments = listOf(
         navArgument(GROUP_ID_ARG) {
             type = NavType.StringType
@@ -84,7 +84,7 @@ fun AppNavigation() {
     fun navigateToTab(route: String) {
         if (currentRoute != route) {
             navController.navigate(route) {
-                popUpTo("home") {
+                popUpTo(NavigationRoutes.HOME) {
                     saveState = false
                 }
                 launchSingleTop = true
@@ -95,29 +95,20 @@ fun AppNavigation() {
 
     Scaffold(
         bottomBar = {
-            // Hidden on secondary screens and the auth flow
-            if (
-                currentRoute != null &&
-                currentRoute !in listOf(
-                    "add_group",
-                    "notification_settings",
-                    "repayment_reminder"
-                ) &&
-                currentRoute !in AuthRoutes.authFlow
-            ) {
+            if (showBottomBar) {
                 BottomNavigationBar(
                     currentRoute = currentRoute,
 
                     onHomeClick = {
-                        navigateToTab("home")
+                        navigateToTab(NavigationRoutes.HOME)
                     },
 
                     onGroupsClick = {
-                        navigateToTab("groups")
+                        navigateToTab(NavigationRoutes.GROUPS)
                     },
 
                     onNotificationsClick = {
-                        navigateToTab("notifications")
+                        navigateToTab(NavigationRoutes.NOTIFICATIONS)
                     },
 
                     onProfileClick = {
@@ -199,37 +190,39 @@ fun AppNavigation() {
             }
 
             // S4 - Home
-            composable("home") {
+            composable(NavigationRoutes.HOME) {
                 HomeScreen(
                     onMyGroupsClick = {
-                        navigateToTab("groups")
+                        navigateToTab(NavigationRoutes.GROUPS)
                     },
 
                     onAddGroupClick = {
                         groupsViewModel.clearCreationError()
-                        navController.navigate("add_group")
+                        navController.navigate(NavigationRoutes.ADD_GROUP)
                     }
                 )
             }
 
             // S5 - My Groups
-            composable("groups") {
+            composable(NavigationRoutes.GROUPS) {
                 MyGroupsScreen(
                     groups = groups,
 
                     onGroupClick = { groupId ->
-                        navController.navigate("group/$groupId")
+                        navController.navigate(
+                            NavigationRoutes.groupDetails(groupId)
+                        )
                     },
 
                     onAddGroupClick = {
                         groupsViewModel.clearCreationError()
-                        navController.navigate("add_group")
+                        navController.navigate(NavigationRoutes.ADD_GROUP)
                     }
                 )
             }
 
             // S8 - Add Group
-            composable("add_group") {
+            composable(NavigationRoutes.ADD_GROUP) {
 
                 val isCreating by groupsViewModel.isCreating
                     .collectAsStateWithLifecycle()
@@ -246,7 +239,10 @@ fun AppNavigation() {
                             name = name,
                             description = description,
                             onSuccess = {
-                                if (navController.currentDestination?.route == "add_group") {
+                                if (
+                                    navController.currentDestination?.route ==
+                                    NavigationRoutes.ADD_GROUP
+                                ) {
                                     navController.popBackStack()
                                 }
                             }
@@ -262,7 +258,7 @@ fun AppNavigation() {
 
             // S9 - Group Details
             composable(
-                route = GROUP_DETAILS_ROUTE,
+                route = NavigationRoutes.GROUP_DETAILS,
                 arguments = groupIdArguments
             ) { entry ->
 
@@ -276,7 +272,7 @@ fun AppNavigation() {
 
                     onOpenSettings = {
                         navController.navigate(
-                            "group/$groupId/settings"
+                            NavigationRoutes.groupSettings(groupId)
                         )
                     },
 
@@ -288,7 +284,7 @@ fun AppNavigation() {
 
             // S11 - Group Settings
             composable(
-                route = GROUP_SETTINGS_ROUTE,
+                route = NavigationRoutes.GROUP_SETTINGS,
                 arguments = groupIdArguments
             ) {
 
@@ -299,7 +295,7 @@ fun AppNavigation() {
 
                     onGroupDeleted = {
                         navController.popBackStack(
-                            "groups",
+                            NavigationRoutes.GROUPS,
                             inclusive = false
                         )
                     }
@@ -307,24 +303,24 @@ fun AppNavigation() {
             }
 
             // S6 - Notifications
-            composable("notifications") {
+            composable(NavigationRoutes.NOTIFICATIONS) {
                 NotificationsScreen(
                     onSettingsClick = {
                         navController.navigate(
-                            "notification_settings"
+                            NavigationRoutes.NOTIFICATION_SETTINGS
                         )
                     },
 
                     onSendReminderClick = {
                         navController.navigate(
-                            "repayment_reminder"
+                            NavigationRoutes.REPAYMENT_REMINDER
                         )
                     }
                 )
             }
 
             // S13 - Notification Settings
-            composable("notification_settings") {
+            composable(NavigationRoutes.NOTIFICATION_SETTINGS) {
                 NotificationSettingsScreen(
                     onBackClick = {
                         navController.popBackStack()
@@ -333,7 +329,7 @@ fun AppNavigation() {
             }
 
             // S12 - Send Repayment Reminder
-            composable("repayment_reminder") {
+            composable(NavigationRoutes.REPAYMENT_REMINDER) {
                 RepaymentReminderScreen(
                     onBackClick = {
                         navController.popBackStack()
@@ -349,7 +345,7 @@ fun AppNavigation() {
 }
 
 private fun NavHostController.navigateToHomeClearingAuth() {
-    navigate("home") {
+    navigate(NavigationRoutes.HOME) {
         popUpTo(AuthRoutes.GRAPH) {
             inclusive = true
         }
