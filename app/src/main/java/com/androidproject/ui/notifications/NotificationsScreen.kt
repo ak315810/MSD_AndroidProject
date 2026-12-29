@@ -14,6 +14,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.rememberCoroutineScope
+import com.androidproject.data.local.NotificationPreferences
+import com.androidproject.data.local.NotificationRepository
+import com.androidproject.data.local.NotificationRecord
+import kotlinx.coroutines.launch
 
 data class NotificationItem(
     val id: Int,
@@ -32,32 +39,22 @@ fun NotificationsScreen(
     onSendReminderClick: () -> Unit = {}
 ) {
 
-    val notifications = remember {
-        mutableStateListOf(
-            NotificationItem(
-                1, "New group expense",
-                "A new expense was added to Erasmus Flat.",
-                "10 minutes ago", "💰"
-            ),
-            NotificationItem(
-                2, "Payment received",
-                "A group member marked a payment as completed.",
-                "1 hour ago", "💸"
-            ),
-            NotificationItem(
-                3, "New group member",
-                "Someone joined Copenhagen Trip.",
-                "Yesterday", "👥", true
-            ),
-            NotificationItem(
-                4, "Repayment reminder",
-                "You have a new repayment reminder.",
-                "Yesterday", "🔔", true
-            )
-        )
+    val context = LocalContext.current
+
+    val notificationRepository = remember {
+        NotificationRepository(context.applicationContext)
     }
 
-    val unreadCount = notifications.count { !it.isRead }
+    val notifications by notificationRepository
+        .notifications
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val coroutineScope = rememberCoroutineScope()
+
+    val displayedNotifications = notifications
+        .sortedByDescending { it.id }
+
+    val unreadCount = displayedNotifications.count { !it.isRead }
 
     Scaffold(
         floatingActionButton = {
@@ -102,9 +99,8 @@ fun NotificationsScreen(
 
                 TextButton(
                     onClick = {
-                        notifications.indices.forEach { index ->
-                            notifications[index] =
-                                notifications[index].copy(isRead = true)
+                        coroutineScope.launch {
+                            notificationRepository.markAllAsRead()
                         }
                     }
                 ) {
@@ -118,7 +114,7 @@ fun NotificationsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(
-                    items = notifications,
+                    items = displayedNotifications,
                     key = { it.id }
                 ) { notification ->
 
@@ -126,13 +122,10 @@ fun NotificationsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                val index = notifications.indexOfFirst {
-                                    it.id == notification.id
-                                }
-
-                                if (index != -1) {
-                                    notifications[index] =
-                                        notification.copy(isRead = true)
+                                if (!notification.isRead) {
+                                    coroutineScope.launch {
+                                        notificationRepository.markAsRead(notification.id)
+                                    }
                                 }
                             },
                         colors = CardDefaults.cardColors(
