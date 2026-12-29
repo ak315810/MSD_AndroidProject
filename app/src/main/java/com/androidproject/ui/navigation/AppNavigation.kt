@@ -1,4 +1,3 @@
-
 package com.androidproject.ui.navigation
 
 import androidx.compose.foundation.layout.padding
@@ -11,25 +10,28 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.platform.LocalContext
 
 import androidx.navigation.NavType
+import androidx.navigation.NavHostController
 import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.compose.navigation
+
+import com.androidproject.data.AuthRepository
+import com.androidproject.di.AppViewModelProvider
 
 import com.androidproject.ui.groups.GroupsViewModel
 import com.androidproject.ui.groups.HomeScreen
 import com.androidproject.ui.groups.MyGroupsScreen
 import com.androidproject.ui.groups.AddGroupScreen
-import androidx.navigation.NavHostController
 import com.androidproject.ui.groups.GROUP_ID_ARG
 import com.androidproject.ui.groups.GroupDetailsRoute
 import com.androidproject.ui.groups.GroupSettingsRoute
-import androidx.compose.ui.platform.LocalContext
-import androidx.navigation.compose.navigation
-import com.androidproject.data.AuthRepository
+
 import com.androidproject.ui.auth.AuthRoutes
 import com.androidproject.ui.auth.LoginRoute
 import com.androidproject.ui.auth.ProfileRoute
@@ -51,7 +53,7 @@ fun AppNavigation() {
 
     val navController = rememberNavController()
 
-    // Skip the welcome flow when a saved session exists (decided once, at startup)
+    // Skip the welcome flow when a saved session exists
     val context = LocalContext.current
     val startDestination = remember {
         if (AuthRepository.getInstance(context.applicationContext).isLoggedIn()) {
@@ -61,8 +63,11 @@ fun AppNavigation() {
         }
     }
 
-    // created here (NavHost level) so every screen shares the same instance
-    val groupsViewModel: GroupsViewModel = viewModel()
+    // Shared ViewModel connected to GroupRepository
+    val groupsViewModel: GroupsViewModel = viewModel(
+        factory = AppViewModelProvider.Factory
+    )
+
     val groups by groupsViewModel.groups.collectAsStateWithLifecycle()
 
     // Observe the current destination
@@ -90,9 +95,14 @@ fun AppNavigation() {
 
     Scaffold(
         bottomBar = {
-            // Hidden on secondary screens and the auth flow; currentRoute is null for a moment on start-up
-            if (currentRoute != null &&
-                currentRoute !in listOf("add_group", "notification_settings", "repayment_reminder") &&
+            // Hidden on secondary screens and the auth flow
+            if (
+                currentRoute != null &&
+                currentRoute !in listOf(
+                    "add_group",
+                    "notification_settings",
+                    "repayment_reminder"
+                ) &&
                 currentRoute !in AuthRoutes.authFlow
             ) {
                 BottomNavigationBar(
@@ -121,22 +131,35 @@ fun AppNavigation() {
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
         ) {
 
-            // S1-S3 as a nested graph, so it can be removed from the back stack as one block
-            // after login (back from Home should not return to the login screen)
-            navigation(startDestination = AuthRoutes.WELCOME, route = AuthRoutes.GRAPH) {
+            // S1-S3 - Authentication flow
+            navigation(
+                startDestination = AuthRoutes.WELCOME,
+                route = AuthRoutes.GRAPH
+            ) {
                 composable(AuthRoutes.WELCOME) {
                     WelcomeScreen(
-                        onLoginClick = { navController.navigate(AuthRoutes.LOGIN) },
-                        onRegisterClick = { navController.navigate(AuthRoutes.REGISTER) }
+                        onLoginClick = {
+                            navController.navigate(AuthRoutes.LOGIN)
+                        },
+                        onRegisterClick = {
+                            navController.navigate(AuthRoutes.REGISTER)
+                        }
                     )
                 }
+
                 composable(AuthRoutes.LOGIN) {
                     LoginRoute(
-                        onBack = { navController.popBackStack() },
-                        onLoggedIn = { navController.navigateToHomeClearingAuth() },
+                        onBack = {
+                            navController.popBackStack()
+                        },
+                        onLoggedIn = {
+                            navController.navigateToHomeClearingAuth()
+                        },
                         onRegisterClick = {
                             navController.navigate(AuthRoutes.REGISTER) {
                                 popUpTo(AuthRoutes.WELCOME)
@@ -144,10 +167,15 @@ fun AppNavigation() {
                         }
                     )
                 }
+
                 composable(AuthRoutes.REGISTER) {
                     RegisterRoute(
-                        onBack = { navController.popBackStack() },
-                        onRegistered = { navController.navigateToHomeClearingAuth() },
+                        onBack = {
+                            navController.popBackStack()
+                        },
+                        onRegistered = {
+                            navController.navigateToHomeClearingAuth()
+                        },
                         onLoginClick = {
                             navController.navigate(AuthRoutes.LOGIN) {
                                 popUpTo(AuthRoutes.WELCOME)
@@ -157,12 +185,14 @@ fun AppNavigation() {
                 }
             }
 
-            // S7: profile settings
+            // S7 - Profile
             composable(AuthRoutes.PROFILE) {
                 ProfileRoute(
                     onLoggedOut = {
                         navController.navigate(AuthRoutes.GRAPH) {
-                            popUpTo(navController.graph.id) { inclusive = true }
+                            popUpTo(navController.graph.id) {
+                                inclusive = true
+                            }
                         }
                     }
                 )
@@ -174,7 +204,9 @@ fun AppNavigation() {
                     onMyGroupsClick = {
                         navigateToTab("groups")
                     },
+
                     onAddGroupClick = {
+                        groupsViewModel.clearCreationError()
                         navController.navigate("add_group")
                     }
                 )
@@ -190,6 +222,7 @@ fun AppNavigation() {
                     },
 
                     onAddGroupClick = {
+                        groupsViewModel.clearCreationError()
                         navController.navigate("add_group")
                     }
                 )
@@ -197,13 +230,31 @@ fun AppNavigation() {
 
             // S8 - Add Group
             composable("add_group") {
+
+                val isCreating by groupsViewModel.isCreating
+                    .collectAsStateWithLifecycle()
+
+                val creationError by groupsViewModel.creationError
+                    .collectAsStateWithLifecycle()
+
                 AddGroupScreen(
+                    isCreating = isCreating,
+                    creationError = creationError,
+
                     onCreateGroup = { name, description ->
-                        groupsViewModel.addGroup(name, description)
-                        navController.popBackStack()
+                        groupsViewModel.addGroup(
+                            name = name,
+                            description = description,
+                            onSuccess = {
+                                if (navController.currentDestination?.route == "add_group") {
+                                    navController.popBackStack()
+                                }
+                            }
+                        )
                     },
 
                     onCancel = {
+                        groupsViewModel.clearCreationError()
                         navController.popBackStack()
                     }
                 )
@@ -239,10 +290,7 @@ fun AppNavigation() {
             composable(
                 route = GROUP_SETTINGS_ROUTE,
                 arguments = groupIdArguments
-            ) { entry ->
-
-                val groupId =
-                    entry.arguments?.getString(GROUP_ID_ARG).orEmpty()
+            ) {
 
                 GroupSettingsRoute(
                     onBack = {
@@ -250,8 +298,10 @@ fun AppNavigation() {
                     },
 
                     onGroupDeleted = {
-                        groupsViewModel.removeGroup(groupId)
-                        navController.popBackStack("groups", inclusive = false)
+                        navController.popBackStack(
+                            "groups",
+                            inclusive = false
+                        )
                     }
                 )
             }
@@ -298,10 +348,11 @@ fun AppNavigation() {
     }
 }
 
-
 private fun NavHostController.navigateToHomeClearingAuth() {
     navigate("home") {
-        popUpTo(AuthRoutes.GRAPH) { inclusive = true }
+        popUpTo(AuthRoutes.GRAPH) {
+            inclusive = true
+        }
     }
 }
 

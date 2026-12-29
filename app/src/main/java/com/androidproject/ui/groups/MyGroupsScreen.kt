@@ -1,4 +1,3 @@
-
 package com.androidproject.ui.groups
 
 import androidx.compose.foundation.clickable
@@ -15,7 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.androidproject.ui.theme.AndroidProjectTheme
 
 data class Group(
-    val id: Int,
+    val id: String,
     val name: String,
     val members: Int,
     val description: String = ""
@@ -24,7 +23,7 @@ data class Group(
 @Composable
 fun MyGroupsScreen(
     groups: List<Group>,
-    onGroupClick: (Int) -> Unit,
+    onGroupClick: (String) -> Unit,
     onAddGroupClick: () -> Unit
 ) {
     Column(
@@ -136,15 +135,15 @@ fun MyGroupsScreen(
     }
 }
 
-@Preview(showBackground = true)
+    @Preview(showBackground = true)
 @Composable
 fun MyGroupsScreenPreview() {
     AndroidProjectTheme {
         MyGroupsScreen(
             groups = listOf(
-                Group(1, "Erasmus Flat", 4),
-                Group(2, "Copenhagen Trip", 6),
-                Group(3, "Birthday Party", 8)
+                Group("1", "Erasmus Flat", 4),
+                Group("2", "Copenhagen Trip", 6),
+                Group("3", "Birthday Party", 8)
             ),
             onGroupClick = {},
             onAddGroupClick = {}
