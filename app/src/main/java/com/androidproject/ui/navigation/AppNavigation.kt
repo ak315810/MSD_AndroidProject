@@ -41,6 +41,7 @@ import com.androidproject.ui.auth.WelcomeScreen
 import com.androidproject.ui.notifications.NotificationsScreen
 import com.androidproject.ui.notifications.NotificationSettingsScreen
 import com.androidproject.ui.notifications.RepaymentReminderScreen
+import com.androidproject.ui.notifications.NotificationHelper
 
 import com.androidproject.ui.theme.AndroidProjectTheme
 
@@ -51,6 +52,10 @@ fun AppNavigation() {
 
     // Skip the welcome flow when a saved session exists
     val context = LocalContext.current
+
+    val notificationHelper = remember(context) {
+        NotificationHelper(context)
+    }
 
     val startDestination = remember {
         if (AuthRepository.getInstance(context.applicationContext).isLoggedIn()) {
@@ -336,6 +341,11 @@ fun AppNavigation() {
                     },
 
                     onReminderSent = {
+                        notificationHelper.showNotification(
+                            id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
+                            title = "Repayment reminder",
+                            message = "A repayment reminder has been sent."
+                        )
                         navController.popBackStack()
                     }
                 )

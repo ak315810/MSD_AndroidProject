@@ -1,3 +1,4 @@
+
 package com.androidproject.data
 
 import android.content.Context
@@ -5,9 +6,16 @@ import com.androidproject.data.local.ExpenseDao
 import com.androidproject.data.local.ExpenseEntity
 import com.androidproject.data.local.ExpenseSplitEntity
 import com.androidproject.data.local.OutboxEntity
+import com.androidproject.data.local.NotificationRepository
+import com.androidproject.data.local.NotificationRecord
 import com.androidproject.data.sync.SyncWorker
 import com.androidproject.domain.findPossibleDuplicate
+import com.androidproject.ui.notifications.NotificationHelper
+import com.androidproject.ui.notifications.NotificationType
 import kotlinx.coroutines.flow.Flow
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class ExpenseRepository(
     private val expenseDao: ExpenseDao,
@@ -19,7 +27,6 @@ class ExpenseRepository(
         return expenseDao.getExpenses(groupId)
     }
 
-    // Splits streams for Natalia's DebtAlgorithm & Balances screen (Task 3 & 4)
     fun getSplitsForGroup(groupId: String): Flow<List<ExpenseSplitEntity>> {
         return expenseDao.getSplitsForGroup(groupId)
     }
@@ -44,6 +51,7 @@ class ExpenseRepository(
             )
         )
         SyncWorker.enqueue(context)
+        notifyExpenseAdded(expense)
     }
 
     // New atomic write saving expense + participant splits + outbox (Task 3)
@@ -61,6 +69,7 @@ class ExpenseRepository(
             )
         )
         SyncWorker.enqueue(context)
+        notifyExpenseAdded(expense)
     }
 
     // Settle-up / "Mark as paid" support (Task 4)
@@ -84,5 +93,32 @@ class ExpenseRepository(
     // Helper for GroupSettings (S11): true only if user has 0 unpaid expenses in the group
     suspend fun canRemoveMember(groupId: String, userId: String): Boolean {
         return expenseDao.countActiveExpensesForUser(groupId, userId) == 0
+    }
+
+    private suspend fun notifyExpenseAdded(expense: ExpenseEntity) {
+        val notificationId = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
+        val title = "New expense added"
+        val message = "${expense.title} - ${expense.amount}"
+
+        NotificationRepository(context).addNotification(
+            NotificationRecord(
+                id = notificationId,
+                title = title,
+                message = message,
+                time = SimpleDateFormat(
+                    "dd.MM.yyyy HH:mm",
+                    Locale.getDefault()
+                ).format(Date()),
+                icon = "expense",
+                isRead = false
+            )
+        )
+
+        NotificationHelper(context).showNotification(
+            id = notificationId,
+            title = title,
+            message = message,
+            type = NotificationType.EXPENSE
+        )
     }
 }
