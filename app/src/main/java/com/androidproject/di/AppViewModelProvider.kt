@@ -17,24 +17,43 @@ import com.androidproject.ui.groups.GroupsViewModel
 
 /**
  * Centralized ViewModel factory backed by [AppContainer] (Task 17).
- * Screens can obtain any ViewModel via `viewModel(factory = AppViewModelProvider.Factory)`.
+ * Screens can obtain any ViewModel via
+ * viewModel(factory = AppViewModelProvider.Factory).
  */
 object AppViewModelProvider {
+
     val Factory: ViewModelProvider.Factory = viewModelFactory {
+
         initializer {
-            LoginViewModel(splitFundApplication().container.authRepository)
+            LoginViewModel(
+                splitFundApplication().container.authRepository
+            )
         }
+
         initializer {
-            RegisterViewModel(splitFundApplication().container.authRepository)
+            RegisterViewModel(
+                splitFundApplication().container.authRepository
+            )
         }
+
         initializer {
-            ProfileViewModel(splitFundApplication().container.authRepository)
+            ProfileViewModel(
+                splitFundApplication().container.authRepository
+            )
         }
-        initializer {
-            GroupsViewModel()
-        }
+
         initializer {
             val container = splitFundApplication().container
+
+            GroupsViewModel(
+                groupRepository = container.groupRepository,
+                authRepository = container.authRepository
+            )
+        }
+
+        initializer {
+            val container = splitFundApplication().container
+
             GroupDetailsViewModel(
                 savedStateHandle = createSavedStateHandle(),
                 groupRepository = container.groupRepository,
@@ -42,16 +61,20 @@ object AppViewModelProvider {
                 connectivity = container.connectivityObserver
             )
         }
+
         initializer {
             val container = splitFundApplication().container
+
             GroupSettingsViewModel(
                 savedStateHandle = createSavedStateHandle(),
                 groupRepository = container.groupRepository,
                 expenseRepository = container.expenseRepository
             )
         }
+
         initializer {
             val container = splitFundApplication().container
+
             AddExpenseViewModel(
                 savedStateHandle = createSavedStateHandle(),
                 currentUserId = container.authRepository.currentUser.value?.id.orEmpty(),
