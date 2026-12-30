@@ -43,9 +43,18 @@ import com.androidproject.ui.notifications.NotificationHelper
 
 import com.androidproject.ui.theme.AndroidProjectTheme
 
+import com.androidproject.di.AppViewModelProvider
+import com.androidproject.ui.expenses.AddExpenseScreen
+import com.androidproject.ui.expenses.AddExpenseViewModel
+import com.androidproject.ui.expenses.BalancesScreen
+import com.androidproject.ui.expenses.BalancesViewModel
+
 // Group routes (S9 and S11)
 private const val GROUP_DETAILS_ROUTE = "group/{$GROUP_ID_ARG}"
 private const val GROUP_SETTINGS_ROUTE = "group/{$GROUP_ID_ARG}/settings"
+private const val ADD_EXPENSE_ROUTE = "group/{$GROUP_ID_ARG}/add_expense"
+private const val BALANCES_ROUTE = "group/{$GROUP_ID_ARG}/balances"
+
 
 @Composable
 fun AppNavigation() {
@@ -98,7 +107,7 @@ fun AppNavigation() {
         bottomBar = {
             // Hidden on secondary screens and the auth flow; currentRoute is null for a moment on start-up
             if (currentRoute != null &&
-                currentRoute !in listOf("add_group", "notification_settings", "repayment_reminder") &&
+                currentRoute !in listOf("add_group", "notification_settings", "repayment_reminder", ADD_EXPENSE_ROUTE, BALANCES_ROUTE ) &&
                 currentRoute !in AuthRoutes.authFlow
             ) {
                 BottomNavigationBar(
@@ -236,7 +245,7 @@ fun AppNavigation() {
                     },
 
                     onAddExpense = {
-                        // TODO: Connect S10
+                        navController.navigate("group/$groupId/add_expense")
                     }
                 )
             }
@@ -303,6 +312,42 @@ fun AppNavigation() {
                         )
                         navController.popBackStack()
                     }
+                )
+            }
+
+            // S10 - Add Expense
+            composable(
+                route = ADD_EXPENSE_ROUTE,
+                arguments = groupIdArguments
+            ) {
+                val viewModel: AddExpenseViewModel = viewModel(factory = AppViewModelProvider.Factory)
+                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+                AddExpenseScreen(
+                    uiState = uiState,
+                    onSelectPayer = viewModel::selectPayer,
+                    onToggleParticipant = viewModel::toggleParticipant,
+                    onSplitModeChange = viewModel::setSplitMode,
+                    onCustomShareChange = viewModel::updateCustomShare,
+                    onSaveExpense = viewModel::save,
+                    onNavigateBack = { navController.popBackStack() },
+                    onConfirmDuplicate = viewModel::confirmDuplicate,
+                    onDismissDuplicate = viewModel::dismissDuplicate
+                )
+            }
+
+            //Balances
+            composable(
+                route = BALANCES_ROUTE,
+                arguments = groupIdArguments
+            ) {
+                val viewModel: BalancesViewModel = viewModel(factory = AppViewModelProvider.Factory)
+                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+                BalancesScreen(
+                    uiState = uiState,
+                    onMarkAsPaid = onMarkAsPaid = viewModel::markSettlementAsPaid
+                    onNavigateBack = { navController.popBackStack() }
                 )
             }
         }

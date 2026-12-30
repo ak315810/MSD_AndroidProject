@@ -56,7 +56,14 @@ object AppViewModelProvider {
                 savedStateHandle = createSavedStateHandle(),
                 currentUserId = container.authRepository.currentUser.value?.id.orEmpty(),
                 findDuplicate = container.expenseRepository::findDuplicateOf,
-                saveExpense = container.expenseRepository::addExpense
+                saveExpenseWithSplits = container.expenseRepository::addExpenseWithSplits
+            )
+        }
+        initializer {
+            val container = splitFundApplication().container
+            BalancesViewModel(
+                savedStateHandle = createSavedStateHandle(),
+                expenseRepository = container.expenseRepository
             )
         }
     }
