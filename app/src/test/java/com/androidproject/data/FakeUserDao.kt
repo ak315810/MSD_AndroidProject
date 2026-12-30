@@ -2,9 +2,7 @@ package com.androidproject.data
 
 import com.androidproject.data.local.UserDao
 import com.androidproject.data.local.UserEntity
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 
 // In-memory version of the users table. Room itself needs a device, so the DAO is faked here
 // and the real queries are covered by the instrumented UserDaoTest.
@@ -24,9 +22,6 @@ class FakeUserDao : UserDao {
 
     override suspend fun findBySessionToken(tokenHash: String): UserEntity? =
         users.value.values.firstOrNull { it.sessionTokenHash == tokenHash }
-
-    override fun observeUsers(): Flow<List<UserEntity>> =
-        users.map { map -> map.values.sortedBy { it.name.lowercase() } }
 
     override suspend fun insert(user: UserEntity) {
         check(user.id !in users.value) { "duplicate id ${user.id}" }

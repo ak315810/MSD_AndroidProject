@@ -6,7 +6,6 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
-import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface UserDao {
@@ -19,9 +18,6 @@ interface UserDao {
 
     @Query("SELECT * FROM users WHERE sessionTokenHash = :tokenHash LIMIT 1")
     suspend fun findBySessionToken(tokenHash: String): UserEntity?
-
-    @Query("SELECT * FROM users ORDER BY name COLLATE NOCASE")
-    fun observeUsers(): Flow<List<UserEntity>>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(user: UserEntity)
