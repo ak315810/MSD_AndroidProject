@@ -6,5 +6,6 @@ data class GroupSettingsUiState(
     val participants: List<String> = emptyList(),
     val newParticipantName: String = "",
     val showDeleteDialog: Boolean = false,
-    val isNameError: Boolean = false
+    val isNameError: Boolean = false,
+    val removeMemberError: String? = null
 )

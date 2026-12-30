@@ -27,30 +27,36 @@ import androidx.compose.ui.unit.dp
 import com.androidproject.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import com.androidproject.data.local.NotificationPreferences
+import com.androidproject.data.local.NotificationSettings
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationSettingsScreen(
     onBackClick: () -> Unit = {}
 ) {
-    var notificationsEnabled by rememberSaveable {
-        mutableStateOf(true)
+    val context = LocalContext.current
+
+    val notificationPreferences = remember {
+        NotificationPreferences(context)
     }
 
-    var expensesEnabled by rememberSaveable {
-        mutableStateOf(true)
-    }
+    val settings by notificationPreferences.settings
+        .collectAsStateWithLifecycle(
+            initialValue = NotificationSettings()
+        )
 
-    var paymentsEnabled by rememberSaveable {
-        mutableStateOf(true)
-    }
+    val scope = rememberCoroutineScope()
 
-    var groupUpdatesEnabled by rememberSaveable {
-        mutableStateOf(true)
-    }
-
-    var remindersEnabled by rememberSaveable {
-        mutableStateOf(true)
+    fun updateSettings(updatedSettings: NotificationSettings) {
+        scope.launch {
+            notificationPreferences.updateSettings(updatedSettings)
+        }
     }
 
     Scaffold(
@@ -96,9 +102,11 @@ fun NotificationSettingsScreen(
             NotificationSettingRow(
                 title = stringResource(R.string.setting_all_title),
                 description = stringResource(R.string.setting_all_description),
-                checked = notificationsEnabled,
+                checked = settings.notificationsEnabled,
                 onCheckedChange = { enabled ->
-                    notificationsEnabled = enabled
+                    updateSettings(
+                        settings.copy(notificationsEnabled = enabled)
+                    )
                 }
             )
 
@@ -112,33 +120,49 @@ fun NotificationSettingsScreen(
             NotificationSettingRow(
                 title = stringResource(R.string.setting_expenses_title),
                 description = stringResource(R.string.setting_expenses_description),
-                checked = expensesEnabled,
-                enabled = notificationsEnabled,
-                onCheckedChange = { expensesEnabled = it }
+                checked = settings.expensesEnabled,
+                enabled = settings.notificationsEnabled,
+                onCheckedChange = {
+                    updateSettings(
+                        settings.copy(expensesEnabled = it)
+                    )
+                }
             )
 
             NotificationSettingRow(
                 title = stringResource(R.string.setting_payments_title),
                 description = stringResource(R.string.setting_payments_description),
-                checked = paymentsEnabled,
-                enabled = notificationsEnabled,
-                onCheckedChange = { paymentsEnabled = it }
+                checked = settings.paymentsEnabled,
+                enabled = settings.notificationsEnabled,
+                onCheckedChange = {
+                    updateSettings(
+                        settings.copy(paymentsEnabled = it)
+                    )
+                }
             )
 
             NotificationSettingRow(
                 title = stringResource(R.string.setting_groups_title),
                 description = stringResource(R.string.setting_groups_description),
-                checked = groupUpdatesEnabled,
-                enabled = notificationsEnabled,
-                onCheckedChange = { groupUpdatesEnabled = it }
+                checked = settings.groupUpdatesEnabled,
+                enabled = settings.notificationsEnabled,
+                onCheckedChange = {
+                    updateSettings(
+                        settings.copy(groupUpdatesEnabled = it)
+                    )
+                }
             )
 
             NotificationSettingRow(
                 title = stringResource(R.string.setting_reminders_title),
                 description = stringResource(R.string.setting_reminders_description),
-                checked = remindersEnabled,
-                enabled = notificationsEnabled,
-                onCheckedChange = { remindersEnabled = it }
+                checked = settings.remindersEnabled,
+                enabled = settings.notificationsEnabled,
+                onCheckedChange = {
+                    updateSettings(
+                        settings.copy(remindersEnabled = it)
+                    )
+                }
             )
 
             Spacer(modifier = Modifier.height(8.dp))
