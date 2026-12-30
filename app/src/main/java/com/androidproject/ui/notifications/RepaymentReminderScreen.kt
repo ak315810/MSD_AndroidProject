@@ -76,6 +76,8 @@ fun RepaymentReminderScreen(
     }
 
     val defaultMessage = stringResource(R.string.reminder_default_message)
+    // read here because the click handler below is not a composable
+    val reminderTitle = stringResource(R.string.reminder_title)
     var message by rememberSaveable {
         mutableStateOf(defaultMessage)
     }
@@ -226,7 +228,7 @@ fun RepaymentReminderScreen(
                         repository.addNotification(
                             NotificationRecord(
                                 id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
-                                title = "Repayment Reminder",
+                                title = reminderTitle,
                                 message = "$selectedMember: $message",
                                 time = SimpleDateFormat(
                                     "dd.MM.yyyy HH:mm",
@@ -239,7 +241,7 @@ fun RepaymentReminderScreen(
 
                         NotificationHelper(context).showNotification(
                             id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
-                            title = "Repayment Reminder",
+                            title = reminderTitle,
                             message = "$selectedMember: $message",
                             type = NotificationType.REMINDER
                         )

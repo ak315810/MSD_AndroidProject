@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.androidproject.R
 import com.androidproject.data.local.NotificationPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,6 @@ class NotificationHelper(
 
     companion object {
         const val CHANNEL_ID = "expense_notifications"
-        private const val CHANNEL_NAME = "Expense notifications"
 
         private val scope = CoroutineScope(
             SupervisorJob() + Dispatchers.IO
@@ -45,10 +45,10 @@ class NotificationHelper(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                CHANNEL_NAME,
+                context.getString(R.string.notification_channel_name),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Notifications about expenses and repayments"
+                description = context.getString(R.string.notification_channel_description)
                 lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
             }
 

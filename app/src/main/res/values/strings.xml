@@ -111,4 +111,8 @@
     <string name="reminder_default_message">Hey! Just a friendly reminder about the pending repayment.</string>
     <string name="send_reminder">Send reminder</string>
     <string name="reminder_sent">Reminder sent successfully!</string>
+    <string name="notification_channel_name">Expense notifications</string>
+    <string name="notification_channel_description">Notifications about expenses and repayments</string>
+    <string name="expense_notification_title">New expense added</string>
+    <string name="expense_notification_message">%1$s - %2$.2f kr.</string>
 </resources>
