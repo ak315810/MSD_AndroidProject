@@ -1,7 +1,5 @@
 package com.androidproject.data
 
-import android.content.Context
-import com.androidproject.data.local.KeystoreSessionStorage
 import com.androidproject.data.local.Session
 import com.androidproject.data.local.SessionStorage
 import com.androidproject.data.remote.AuthApiException
@@ -55,8 +53,14 @@ class AuthRepository(
             current.toUser()
         }
 
-    fun logout() {
-        session?.let { api.logout(it.token) }
+    suspend fun logout() {
+        val token = session?.token
+        // local session goes first, so a slow server call can never keep the user logged in
+        clearLocalSession()
+        token?.let { api.logout(it) }
+    }
+
+    private fun clearLocalSession() {
         session = null
         storage.clear()
         _currentUser.value = null
@@ -70,7 +74,7 @@ class AuthRepository(
         return user
     }
 
-    private inline fun runCatchingAuth(block: () -> User): AuthResult {
+    private suspend inline fun runCatchingAuth(block: () -> User): AuthResult {
         return try {
             AuthResult.Success(block())
         } catch (e: AuthApiException) {
@@ -80,7 +84,7 @@ class AuthRepository(
                 AuthApiException.Reason.WRONG_PASSWORD -> AuthError.WRONG_PASSWORD
                 AuthApiException.Reason.UNAUTHORIZED -> {
                     // token is no longer valid on the server, so the local copy is useless too
-                    logout()
+                    clearLocalSession()
                     AuthError.SESSION_EXPIRED
                 }
             }
@@ -89,19 +93,4 @@ class AuthRepository(
     }
 
     private fun Session.toUser() = User(id = userId, name = name, email = email)
-
-    companion object {
-        @Volatile
-        private var INSTANCE: AuthRepository? = null
-
-        // One instance for the whole app, same idea as AppDatabase.getDatabase()
-        fun getInstance(context: Context): AuthRepository {
-            return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: AuthRepository(
-                    FakeAuthApi(),
-                    KeystoreSessionStorage(context.applicationContext)
-                ).also { INSTANCE = it }
-            }
-        }
-    }
 }

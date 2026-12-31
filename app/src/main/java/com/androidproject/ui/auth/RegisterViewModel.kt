@@ -1,11 +1,7 @@
 package com.androidproject.ui.auth
 
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
 import com.androidproject.R
 import com.androidproject.data.AuthRepository
 import com.androidproject.data.AuthResult
@@ -77,12 +73,4 @@ class RegisterViewModel(private val repository: AuthRepository) : ViewModel() {
         } else {
             null
         }
-
-    companion object {
-        val Factory: ViewModelProvider.Factory = viewModelFactory {
-            initializer {
-                RegisterViewModel(AuthRepository.getInstance(checkNotNull(this[APPLICATION_KEY])))
-            }
-        }
-    }
 }

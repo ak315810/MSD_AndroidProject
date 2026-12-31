@@ -1,7 +1,12 @@
 package com.androidproject.data.remote
 
+import com.androidproject.data.local.UserDao
+import com.androidproject.data.local.UserEntity
+import com.androidproject.data.security.PasswordHasher
 import com.androidproject.domain.User
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.UUID
 
 data class AuthResponse(
@@ -13,73 +18,106 @@ class AuthApiException(val reason: Reason) : Exception(reason.name) {
     enum class Reason { INVALID_CREDENTIALS, EMAIL_TAKEN, WRONG_PASSWORD, UNAUTHORIZED }
 }
 
-// Stand-in for the real backend until we pick Firestore or a REST API.
-// Accounts only live in memory, so they are gone after the app process is killed.
-class FakeAuthApi(private val networkDelayMs: Long = 600) {
+// Stand-in for the real backend until we pick Firestore or a REST API. Accounts and session
+// tokens are kept in the users table of our Room database, so they survive the app process
+// being killed (Sprint 1 kept them in a map and every account was lost on restart).
+class FakeAuthApi(
+    private val userDao: UserDao,
+    private val networkDelayMs: Long = 600
+) {
 
-    private data class Account(val user: User, var password: String)
-
-    private val accounts = mutableMapOf(
-        "demo@student.sdu.dk" to Account(
-            User(id = "u1", name = "Demo User", email = "demo@student.sdu.dk"),
-            password = "password123"
-        )
-    )
-
-    // token -> email
-    private val sessions = mutableMapOf<String, String>()
+    private val seedLock = Mutex()
+    private var demoAccountsChecked = false
 
     suspend fun login(email: String, password: String): AuthResponse {
         delay(networkDelayMs)
-        val account = accounts[email.lowercase()]
-        if (account == null || account.password != password) {
+        ensureDemoAccounts()
+        val user = userDao.findByEmail(email.lowercase())
+        if (user == null || !passwordMatches(user, password)) {
             throw AuthApiException(AuthApiException.Reason.INVALID_CREDENTIALS)
         }
-        return createSession(account.user)
+        return createSession(user)
     }
 
     suspend fun register(name: String, email: String, password: String): AuthResponse {
         delay(networkDelayMs)
+        ensureDemoAccounts()
         val key = email.lowercase()
-        if (accounts.containsKey(key)) {
+        if (userDao.findByEmail(key) != null) {
             throw AuthApiException(AuthApiException.Reason.EMAIL_TAKEN)
         }
-        val user = User(id = UUID.randomUUID().toString(), name = name, email = key)
-        accounts[key] = Account(user, password)
+        val salt = PasswordHasher.newSalt()
+        val user = UserEntity(
+            id = UUID.randomUUID().toString(),
+            name = name,
+            email = key,
+            passwordHash = PasswordHasher.hash(password, salt),
+            passwordSalt = salt
+        )
+        userDao.insert(user)
         return createSession(user)
     }
 
     suspend fun updateName(token: String, newName: String): User {
         delay(networkDelayMs)
-        val account = accountFor(token)
-        val updated = account.user.copy(name = newName)
-        accounts[updated.email] = account.copy(user = updated)
-        return updated
+        val updated = userFor(token).copy(name = newName)
+        userDao.updateWithMemberNames(updated)
+        return updated.toUser()
     }
 
     suspend fun changePassword(token: String, currentPassword: String, newPassword: String) {
         delay(networkDelayMs)
-        val account = accountFor(token)
-        if (account.password != currentPassword) {
+        val user = userFor(token)
+        if (!passwordMatches(user, currentPassword)) {
             throw AuthApiException(AuthApiException.Reason.WRONG_PASSWORD)
         }
-        account.password = newPassword
+        val salt = PasswordHasher.newSalt()
+        userDao.update(
+            user.copy(passwordHash = PasswordHasher.hash(newPassword, salt), passwordSalt = salt)
+        )
     }
 
-    fun logout(token: String) {
-        sessions.remove(token)
+    suspend fun logout(token: String) {
+        val user = userDao.findBySessionToken(PasswordHasher.hashToken(token)) ?: return
+        userDao.update(user.copy(sessionTokenHash = null))
     }
 
-    private fun createSession(user: User): AuthResponse {
+    // Accounts used for the demo and the final evaluation, see DemoAccounts
+    private suspend fun ensureDemoAccounts() = seedLock.withLock {
+        if (demoAccountsChecked) return@withLock
+        for (account in DemoAccounts.all) {
+            if (userDao.findById(account.id) == null && userDao.findByEmail(account.email) == null) {
+                val salt = PasswordHasher.newSalt()
+                userDao.insert(
+                    UserEntity(
+                        id = account.id,
+                        name = account.name,
+                        email = account.email,
+                        passwordHash = PasswordHasher.hash(account.password, salt),
+                        passwordSalt = salt
+                    )
+                )
+            }
+        }
+        demoAccountsChecked = true
+    }
+
+    private suspend fun createSession(user: UserEntity): AuthResponse {
         val token = UUID.randomUUID().toString()
-        sessions[token] = user.email
-        return AuthResponse(token, user)
+        userDao.update(user.copy(sessionTokenHash = PasswordHasher.hashToken(token)))
+        return AuthResponse(token, user.toUser())
     }
 
-    private fun accountFor(token: String): Account {
-        val email = sessions[token]
-            ?: throw AuthApiException(AuthApiException.Reason.UNAUTHORIZED)
-        return accounts[email]
+    private suspend fun userFor(token: String): UserEntity {
+        return userDao.findBySessionToken(PasswordHasher.hashToken(token))
             ?: throw AuthApiException(AuthApiException.Reason.UNAUTHORIZED)
     }
+
+    private fun passwordMatches(user: UserEntity, password: String): Boolean {
+        val hash = user.passwordHash ?: return false
+        val salt = user.passwordSalt ?: return false
+        return PasswordHasher.matches(password, salt, hash)
+    }
+
+    private fun UserEntity.toUser() = User(id = id, name = name, email = email.orEmpty())
 }

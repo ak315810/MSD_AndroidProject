@@ -22,7 +22,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.androidproject.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.ui.platform.LocalContext
@@ -61,7 +63,7 @@ fun NotificationSettingsScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text("Notification Settings")
+                    Text(stringResource(R.string.notification_settings_title))
                 },
                 navigationIcon = {
                     androidx.compose.material3.IconButton(
@@ -69,7 +71,7 @@ fun NotificationSettingsScreen(
                     ) {
                         androidx.compose.material3.Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Go back"
+                            contentDescription = stringResource(R.string.back)
                         )
                     }
                 }
@@ -86,20 +88,20 @@ fun NotificationSettingsScreen(
         ) {
 
             Text(
-                text = "Manage your notifications",
+                text = stringResource(R.string.notification_settings_header),
                 style = MaterialTheme.typography.titleMedium
             )
 
             Text(
-                text = "Choose which updates you want to receive.",
+                text = stringResource(R.string.notification_settings_subtitle),
                 style = MaterialTheme.typography.bodyMedium
             )
 
             HorizontalDivider()
 
             NotificationSettingRow(
-                title = "Enable notifications",
-                description = "Turn all notifications on or off",
+                title = stringResource(R.string.setting_all_title),
+                description = stringResource(R.string.setting_all_description),
                 checked = settings.notificationsEnabled,
                 onCheckedChange = { enabled ->
                     updateSettings(
@@ -111,13 +113,13 @@ fun NotificationSettingsScreen(
             HorizontalDivider()
 
             Text(
-                text = "Notification categories",
+                text = stringResource(R.string.notification_categories),
                 style = MaterialTheme.typography.titleMedium
             )
 
             NotificationSettingRow(
-                title = "New expenses",
-                description = "When someone adds a new expense",
+                title = stringResource(R.string.setting_expenses_title),
+                description = stringResource(R.string.setting_expenses_description),
                 checked = settings.expensesEnabled,
                 enabled = settings.notificationsEnabled,
                 onCheckedChange = {
@@ -128,8 +130,8 @@ fun NotificationSettingsScreen(
             )
 
             NotificationSettingRow(
-                title = "Payments",
-                description = "Updates about completed payments",
+                title = stringResource(R.string.setting_payments_title),
+                description = stringResource(R.string.setting_payments_description),
                 checked = settings.paymentsEnabled,
                 enabled = settings.notificationsEnabled,
                 onCheckedChange = {
@@ -140,8 +142,8 @@ fun NotificationSettingsScreen(
             )
 
             NotificationSettingRow(
-                title = "Group updates",
-                description = "When someone joins or updates a group",
+                title = stringResource(R.string.setting_groups_title),
+                description = stringResource(R.string.setting_groups_description),
                 checked = settings.groupUpdatesEnabled,
                 enabled = settings.notificationsEnabled,
                 onCheckedChange = {
@@ -152,8 +154,8 @@ fun NotificationSettingsScreen(
             )
 
             NotificationSettingRow(
-                title = "Repayment reminders",
-                description = "Reminders about pending repayments",
+                title = stringResource(R.string.setting_reminders_title),
+                description = stringResource(R.string.setting_reminders_description),
                 checked = settings.remindersEnabled,
                 enabled = settings.notificationsEnabled,
                 onCheckedChange = {
@@ -166,8 +168,7 @@ fun NotificationSettingsScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = "Sensitive financial information is hidden " +
-                        "from notifications displayed on the lock screen.",
+                text = stringResource(R.string.lock_screen_privacy_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.secondary
             )

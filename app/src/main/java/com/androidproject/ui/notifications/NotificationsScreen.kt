@@ -13,7 +13,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.androidproject.R
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,7 +62,7 @@ fun NotificationsScreen(
     Scaffold(
         floatingActionButton = {
             FloatingActionButton(onClick = onSendReminderClick) {
-                Icon(Icons.Filled.Add, contentDescription = "Send repayment reminder")
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.send_reminder_cd))
             }
         }
     ) { innerPadding ->
@@ -76,11 +79,14 @@ fun NotificationsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Notifications",
+                    text = stringResource(R.string.notifications_title),
                     style = MaterialTheme.typography.headlineMedium
                 )
                 IconButton(onClick = onSettingsClick) {
-                    Icon(Icons.Filled.Settings, contentDescription = "Notification settings")
+                    Icon(
+                        Icons.Filled.Settings,
+                        contentDescription = stringResource(R.string.notification_settings_title)
+                    )
                 }
             }
 
@@ -92,7 +98,7 @@ fun NotificationsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "$unreadCount unread notifications",
+                    text = pluralStringResource(R.plurals.unread_notifications, unreadCount, unreadCount),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.secondary
                 )
@@ -104,7 +110,7 @@ fun NotificationsScreen(
                         }
                     }
                 ) {
-                    Text("Mark all as read")
+                    Text(stringResource(R.string.mark_all_read))
                 }
             }
 

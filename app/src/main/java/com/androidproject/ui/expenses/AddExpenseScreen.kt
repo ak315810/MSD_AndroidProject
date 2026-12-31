@@ -6,8 +6,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.androidproject.R
 
 @Composable
 fun AddExpenseScreen(
@@ -27,7 +29,7 @@ fun AddExpenseScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "Add expense",
+            text = stringResource(R.string.add_expense_title),
             style = MaterialTheme.typography.headlineMedium
         )
 
@@ -35,7 +37,7 @@ fun AddExpenseScreen(
         OutlinedTextField(
             value = description,
             onValueChange = { description = it },
-            label = { Text("What are you paying for") },
+            label = { Text(stringResource(R.string.expense_description_label)) },
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -50,12 +52,12 @@ fun AddExpenseScreen(
                     isAmountError = newValue.isNotEmpty() && parseAmount(newValue) == null
                 }
             },
-            label = { Text("Amount") },
+            label = { Text(stringResource(R.string.expense_amount_label)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             isError = isAmountError,
             supportingText = {
                 if (isAmountError) {
-                    Text("Enter correct positive number")
+                    Text(stringResource(R.string.error_amount))
                 }
             },
             modifier = Modifier.fillMaxWidth()
@@ -78,7 +80,7 @@ fun AddExpenseScreen(
                 .fillMaxWidth()
                 .height(56.dp)
         ) {
-            Text("Save expense")
+            Text(stringResource(R.string.save_expense))
         }
     }
 }

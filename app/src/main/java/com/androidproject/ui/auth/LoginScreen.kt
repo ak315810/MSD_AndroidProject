@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.androidproject.R
+import com.androidproject.di.AppViewModelProvider
 import com.androidproject.ui.theme.AndroidProjectTheme
 
 @Composable
@@ -37,7 +38,7 @@ fun LoginRoute(
     onBack: () -> Unit,
     onLoggedIn: () -> Unit,
     onRegisterClick: () -> Unit,
-    viewModel: LoginViewModel = viewModel(factory = LoginViewModel.Factory)
+    viewModel: LoginViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 

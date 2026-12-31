@@ -2,6 +2,7 @@
 package com.androidproject.data
 
 import android.content.Context
+import com.androidproject.R
 import com.androidproject.data.local.ExpenseDao
 import com.androidproject.data.local.ExpenseEntity
 import com.androidproject.data.local.ExpenseSplitEntity
@@ -97,8 +98,12 @@ class ExpenseRepository(
 
     private suspend fun notifyExpenseAdded(expense: ExpenseEntity) {
         val notificationId = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
-        val title = "New expense added"
-        val message = "${expense.title} - ${expense.amount}"
+        val title = context.getString(R.string.expense_notification_title)
+        val message = context.getString(
+            R.string.expense_notification_message,
+            expense.title,
+            expense.amount
+        )
 
         NotificationRepository(context).addNotification(
             NotificationRecord(

@@ -48,12 +48,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.androidproject.R
+import com.androidproject.di.AppViewModelProvider
 import com.androidproject.ui.theme.AndroidProjectTheme
 
 @Composable
 fun ProfileRoute(
     onLoggedOut: () -> Unit,
-    viewModel: ProfileViewModel = viewModel(factory = ProfileViewModel.Factory)
+    viewModel: ProfileViewModel = viewModel(factory = AppViewModelProvider.Factory)
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
